@@ -1,5 +1,9 @@
+import type { Metadata } from "next";
+
 import { CalendarScreen } from "@/components/calendar/calendar-screen";
 
-export default function CalendarPage() {
+export const metadata: Metadata = { title: "Calendar" };
+
+export default function Page() {
   return <CalendarScreen />;
 }

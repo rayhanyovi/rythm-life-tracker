@@ -1,85 +1,16 @@
-import { jsonError, jsonResponse, parseJsonBody, validationErrorResponse } from "@/lib/http";
-import { db } from "@/lib/db";
-import { getSessionFromRequest } from "@/lib/session";
+import { deleteCompletion, updateCompletionNote } from "@/lib/completions";
+import { authedRoute, readBody } from "@/lib/http";
 import { updateCompletionSchema } from "@/lib/validators/completion";
-
-type CompletionNoteRouteContext = {
-  params: Promise<{
-    id: string;
-  }>;
-};
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function PATCH(
-  request: Request,
-  context: CompletionNoteRouteContext,
-) {
-  const session = await getSessionFromRequest(request);
+export const PATCH = authedRoute(async ({ id, request, userId }) => {
+  const { note } = await readBody(request, updateCompletionSchema);
 
-  if (!session) {
-    return jsonError(401, "Authentication required.");
-  }
+  return { completion: await updateCompletionNote(userId, id, note) };
+});
 
-  const parsed = await parseJsonBody(request);
-  if (!parsed.ok) return parsed.response;
-
-  const result = updateCompletionSchema.safeParse(parsed.data);
-
-  if (!result.success) {
-    return validationErrorResponse(result.error);
-  }
-
-  const { id } = await context.params;
-  const completion = await db.taskCompletion.findFirst({
-    where: {
-      id,
-      userId: session.user.id,
-    },
-  });
-
-  if (!completion) {
-    return jsonError(404, "Activity Log entry not found.");
-  }
-
-  const updatedCompletion = await db.taskCompletion.update({
-    where: { id: completion.id },
-    data: {
-      note: result.data.note ?? null,
-    },
-  });
-
-  return jsonResponse({
-    completion: updatedCompletion,
-  });
-}
-
-export async function DELETE(
-  request: Request,
-  context: CompletionNoteRouteContext,
-) {
-  const session = await getSessionFromRequest(request);
-
-  if (!session) {
-    return jsonError(401, "Authentication required.");
-  }
-
-  const { id } = await context.params;
-  const completion = await db.taskCompletion.findFirst({
-    where: {
-      id,
-      userId: session.user.id,
-    },
-  });
-
-  if (!completion) {
-    return jsonError(404, "Activity Log entry not found.");
-  }
-
-  await db.taskCompletion.delete({
-    where: { id: completion.id },
-  });
-
-  return new Response(null, { status: 204 });
-}
+export const DELETE = authedRoute(({ id, userId }) =>
+  deleteCompletion(userId, id),
+);

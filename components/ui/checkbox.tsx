@@ -1,29 +1,26 @@
 "use client";
 
-import * as React from "react";
 import * as CheckboxPrimitive from "@radix-ui/react-checkbox";
 import { Check } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
-function Checkbox({
+export function Checkbox({
   className,
   ...props
 }: React.ComponentProps<typeof CheckboxPrimitive.Root>) {
   return (
     <CheckboxPrimitive.Root
-      data-slot="checkbox"
       className={cn(
-        "peer flex size-5 shrink-0 items-center justify-center rounded-md border border-input bg-background text-primary shadow-xs outline-none transition-[background-color,border-color,color,box-shadow] duration-[160ms] ease-out focus-visible:ring-4 focus-visible:ring-ring/15 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground",
+        // The pseudo-element grows the touch target without growing the box.
+        "relative flex size-5 shrink-0 items-center justify-center rounded-sm border border-input bg-background transition-colors duration-150 before:absolute before:-inset-2.5 hover:border-primary disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground",
         className,
       )}
       {...props}
     >
-      <CheckboxPrimitive.Indicator data-slot="checkbox-indicator">
-        <Check className="size-3.5" />
+      <CheckboxPrimitive.Indicator className="animate-fade-in">
+        <Check className="size-3.5" strokeWidth={3} />
       </CheckboxPrimitive.Indicator>
     </CheckboxPrimitive.Root>
   );
 }
-
-export { Checkbox };

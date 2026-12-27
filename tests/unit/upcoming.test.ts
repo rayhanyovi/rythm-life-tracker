@@ -1,41 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { TaskCadence, TaskKind } from "@prisma/client";
+import { TaskCadence } from "@prisma/client";
 
 import { mapUpcomingAgenda } from "../../lib/upcoming";
-
-const attribute = {
-  createdAt: new Date("2026-01-01T00:00:00.000Z"),
-  id: "attr-health",
-  name: "Health",
-  sortOrder: 0,
-  userId: "user-1",
-};
-
-function createTask(
-  id: string,
-  title: string,
-  taskKind: TaskKind,
-  cadence: TaskCadence | null,
-) {
-  return {
-    attribute,
-    attributeId: attribute.id,
-    cadence,
-    createdAt: new Date("2026-01-01T00:00:00.000Z"),
-    description: null,
-    dueDate: null,
-    habitMode: null,
-    id,
-    isActive: true,
-    projectId: null,
-    taskKind,
-    title,
-    updatedAt: new Date("2026-01-01T00:00:00.000Z"),
-    userId: "user-1",
-  };
-}
+import { buildCompletion, buildTask } from "../helpers/fixtures";
 
 describe("mapUpcomingAgenda", () => {
   it("projects recurring tasks into future date groups without duplicating the current period", () => {
@@ -43,9 +12,9 @@ describe("mapUpcomingAgenda", () => {
       completions: [],
       horizonDays: 10,
       tasks: [
-        createTask("task-daily", "Morning Run", TaskKind.RECURRING, TaskCadence.DAILY),
-        createTask("task-weekly", "Weekly Review", TaskKind.RECURRING, TaskCadence.WEEKLY),
-        createTask("task-todo", "One-time Move", TaskKind.TODO, null),
+        buildTask("task-daily", TaskCadence.DAILY),
+        buildTask("task-weekly", TaskCadence.WEEKLY),
+        buildTask("task-todo", null),
       ],
       referenceDate: new Date("2026-05-05T05:00:00.000Z"),
     });
@@ -76,24 +45,20 @@ describe("mapUpcomingAgenda", () => {
   it("attaches completion state for projected periods", () => {
     const agenda = mapUpcomingAgenda({
       completions: [
-        {
-          cadence: TaskCadence.DAILY,
-          completedAt: new Date("2026-05-06T08:00:00.000Z"),
-          createdAt: new Date("2026-05-06T08:00:00.000Z"),
-          id: "completion-1",
-          note: "Done early",
-          periodKey: "2026-05-06",
-          taskId: "task-daily",
-          userId: "user-1",
-        },
+        buildCompletion(
+          "task-daily",
+          TaskCadence.DAILY,
+          "2026-05-06",
+          "2026-05-06T08:00:00.000Z",
+        ),
       ],
       horizonDays: 1,
-      tasks: [createTask("task-daily", "Morning Run", TaskKind.RECURRING, TaskCadence.DAILY)],
+      tasks: [buildTask("task-daily", TaskCadence.DAILY)],
       referenceDate: new Date("2026-05-05T05:00:00.000Z"),
     });
     const item = agenda.groups[0]?.items[0];
 
-    assert.equal(item?.completionId, "completion-1");
+    assert.equal(item?.completionId, "completion-task-daily-2026-05-06");
     assert.equal(item?.isCompleted, true);
     assert.equal(item?.note, "Done early");
   });

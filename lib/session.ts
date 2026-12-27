@@ -85,7 +85,7 @@ export const sessionApi = {
     const session = await sessionApi.getSession();
 
     if (session) {
-      redirect("/dashboard");
+      redirect("/today");
     }
   },
 };

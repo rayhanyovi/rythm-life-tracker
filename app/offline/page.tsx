@@ -1,52 +1,28 @@
-import Link from "next/link";
-import { WifiOff } from "lucide-react";
+import type { Metadata } from "next";
 
+import { BrandMark } from "@/components/app/brand";
+import { EmptyState } from "@/components/app/empty-state";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 
-export const metadata = {
-  title: "Offline",
-};
+export const metadata: Metadata = { title: "Offline" };
 
 export default function OfflinePage() {
   return (
-    <main className="flex min-h-screen items-center justify-center px-5 py-10">
-      <Card className="w-full max-w-xl">
-        <CardHeader className="space-y-4">
-          <div className="flex size-12 items-center justify-center rounded-xl bg-secondary text-secondary-foreground shadow-sm">
-            <WifiOff className="size-5" />
-          </div>
-          <div className="space-y-2">
-            <CardTitle className="text-3xl tracking-tight">
-              You&apos;re offline.
-            </CardTitle>
-            <CardDescription className="max-w-lg text-sm leading-7">
-              Rythm keeps offline support intentionally small. You can reopen
-              the app shell and cached assets, but task updates and Activity Log
-              refreshes still need a connection.
-            </CardDescription>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-5">
-          <div className="rounded-xl border border-border/80 bg-muted/40 p-4 text-sm leading-7 text-muted-foreground">
-            Reconnect to continue sign-in, sync completions, or refresh Today.
-          </div>
-          <div className="flex flex-wrap gap-3">
-            <Button asChild>
-              <Link href="/sign-in">Try sign in again</Link>
-            </Button>
-            <Button asChild variant="outline">
-              <Link href="/">Retry app entry</Link>
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+    <main className="flex min-h-dvh flex-col items-center justify-center">
+      <BrandMark className="size-10" />
+      <EmptyState
+        title="You're offline"
+        action={
+          <Button asChild>
+            {/* A full page load, so the connection is really tried again. */}
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+            <a href="/today">Try again</a>
+          </Button>
+        }
+      >
+        Rythm needs a connection to load and save your tasks. Nothing you already
+        saved is lost.
+      </EmptyState>
     </main>
   );
 }

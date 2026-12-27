@@ -3,7 +3,8 @@ import { z } from "zod";
 import {
   atLeastOneField,
   booleanParamSchema,
-  nameSchema,
+  dateKeySchema,
+  idSchema,
   normalizedDescriptionSchema,
   searchParamSchema,
   titleSchema,
@@ -18,27 +19,21 @@ export const habitModeSchema = z.enum([
   "SCORE_BASED",
 ]);
 
-const attributeIdSchema = nameSchema.describe("Attribute is required.");
-
 export const createTaskSchema = z
   .object({
-    attributeId: attributeIdSchema,
-    projectId: z.string().min(1).optional(),
+    attributeId: idSchema,
     title: titleSchema,
     description: normalizedDescriptionSchema,
     taskKind: taskKindSchema,
     cadence: recurringCadenceSchema.optional(),
-    dueDate: z
-      .string()
-      .regex(/^\d{4}-\d{2}-\d{2}$/)
-      .optional(),
+    dueDate: dateKeySchema.optional(),
     habitMode: habitModeSchema.optional(),
     isActive: z.boolean().optional(),
   })
   .superRefine((data, ctx) => {
     if (data.taskKind === "RECURRING" && !data.cadence) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         message: "cadence is required for RECURRING tasks.",
         path: ["cadence"],
       });
@@ -46,7 +41,7 @@ export const createTaskSchema = z
 
     if (data.taskKind === "HABIT" && !data.cadence) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         message: "cadence is required for HABIT tasks.",
         path: ["cadence"],
       });
@@ -54,7 +49,7 @@ export const createTaskSchema = z
 
     if (data.taskKind === "HABIT" && !data.habitMode) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         message: "habitMode is required for HABIT tasks.",
         path: ["habitMode"],
       });
@@ -63,16 +58,11 @@ export const createTaskSchema = z
 
 export const updateTaskSchema = z
   .object({
-    attributeId: attributeIdSchema.optional(),
-    projectId: z.string().min(1).optional(),
+    attributeId: idSchema.optional(),
     title: titleSchema.optional(),
     description: normalizedDescriptionSchema,
     cadence: recurringCadenceSchema.optional(),
-    dueDate: z
-      .string()
-      .regex(/^\d{4}-\d{2}-\d{2}$/)
-      .nullable()
-      .optional(),
+    dueDate: dateKeySchema.nullable().optional(),
     habitMode: habitModeSchema.optional(),
     isActive: z.boolean().optional(),
   })
@@ -80,7 +70,7 @@ export const updateTaskSchema = z
 
 export const listTasksQuerySchema = z.object({
   search: searchParamSchema,
-  attributeId: z.string().min(1).optional(),
+  attributeId: idSchema.optional(),
   taskKind: taskKindSchema.optional(),
   cadence: taskCadenceSchema.optional(),
   includeInactive: booleanParamSchema,

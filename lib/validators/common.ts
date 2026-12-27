@@ -7,10 +7,18 @@ import { z } from "zod";
 /** Non-empty trimmed string. Use for `title`, `name`, and similar required fields. */
 export const trimmedStringSchema = z.string().trim().min(1);
 
+/** Record id in a query string or body. */
+export const idSchema = z.string().min(1);
+
+/** Calendar date as `YYYY-MM-DD`. */
+export const dateKeySchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Use the YYYY-MM-DD format.");
+
 /** Required title field with a human-readable error message. */
 export const titleSchema = trimmedStringSchema.min(1, "Title is required.");
 
-/** Required name field (attributes, categories, projects). */
+/** Required name field (attributes, projects). */
 export const nameSchema = trimmedStringSchema.min(1, "Name is required.");
 
 /**
@@ -29,7 +37,8 @@ export const normalizedDescriptionSchema = z
  * Accepts `string | null | undefined`. Always outputs `string | null`.
  */
 export const normalizedNoteSchema = z
-  .union([z.string(), z.null(), z.undefined()])
+  .string()
+  .nullish()
   .transform((value) => {
     if (typeof value !== "string") return null;
     const trimmed = value.trim();
@@ -41,7 +50,8 @@ export const normalizedNoteSchema = z
  * Accepts `string | undefined`. Always outputs `string | undefined`.
  */
 export const searchParamSchema = z
-  .union([z.string(), z.undefined()])
+  .string()
+  .optional()
   .transform((value) => {
     if (!value) return undefined;
     const trimmed = value.trim();

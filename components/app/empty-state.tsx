@@ -1,27 +1,17 @@
-import * as React from "react";
-
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-
-type EmptyStateProps = {
-  title: string;
-  description: string;
-  action?: React.ReactNode;
-};
-
 export function EmptyState({
-  title,
-  description,
   action,
-}: EmptyStateProps) {
+  children,
+  title,
+}: {
+  action?: React.ReactNode;
+  children: React.ReactNode;
+  title: string;
+}) {
   return (
-    <Card className="border-dashed bg-card/70">
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-        <CardDescription>{description}</CardDescription>
-      </CardHeader>
-      {action ? (
-        <CardContent className="pt-0">{action}</CardContent>
-      ) : null}
-    </Card>
+    <div className="flex flex-col items-center px-6 py-16 text-center">
+      <h2 className="text-base font-semibold">{title}</h2>
+      <p className="mt-1 max-w-sm text-sm text-muted-foreground">{children}</p>
+      {action ? <div className="mt-5">{action}</div> : null}
+    </div>
   );
 }

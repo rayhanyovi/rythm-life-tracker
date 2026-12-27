@@ -1,18 +1,9 @@
-import * as React from "react";
-
 import { cn } from "@/lib/utils";
 
-function Input({ className, type, ...props }: React.ComponentProps<"input">) {
-  return (
-    <input
-      type={type}
-      className={cn(
-        "flex h-12 w-full rounded-lg border border-input bg-background px-4 py-3 text-sm text-foreground shadow-xs outline-none transition-[border-color,box-shadow,background-color] duration-[160ms] ease-out placeholder:text-muted-foreground focus:border-primary focus:ring-4 focus:ring-ring/10 disabled:cursor-not-allowed disabled:opacity-50",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
+/** Text fields stay at 16px on phones, where iOS zooms into anything smaller. */
+export const fieldStyles =
+  "w-full rounded-md border border-input bg-background px-3 text-base transition-colors placeholder:text-muted-foreground hover:border-muted-foreground/50 focus-visible:border-ring focus-visible:outline-1 focus-visible:outline-offset-0 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm";
 
-export { Input };
+export function Input({ className, ...props }: React.ComponentProps<"input">) {
+  return <input className={cn(fieldStyles, "h-10", className)} {...props} />;
+}

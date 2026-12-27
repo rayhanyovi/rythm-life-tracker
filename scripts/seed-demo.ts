@@ -1,9 +1,13 @@
-import { QuestType, TaskCadence } from "@prisma/client";
+import { TaskCadence, TaskKind } from "@prisma/client";
 import { hashPassword } from "better-auth/crypto";
 
-import { bootstrapDefaultCategories } from "@/lib/categories";
+import { seedDefaultAttributes } from "@/lib/attributes";
 import { db } from "@/lib/db";
-import { getPeriodKeyForDate, shiftPeriodDate } from "@/lib/periods";
+import {
+  getCurrentLocalDate,
+  getPeriodKeyForDate,
+  shiftPeriodDate,
+} from "@/lib/periods";
 
 const DEMO_ACCOUNT = {
   email: "demo@rythm.local",
@@ -11,59 +15,100 @@ const DEMO_ACCOUNT = {
   password: "demo12345",
 };
 
+type DemoTask = {
+  attribute: string;
+  cadence: TaskCadence | null;
+  /** Periods back from now (0 = current one), with an optional note. */
+  completions: [periodsAgo: number, note?: string][];
+  description: string;
+  title: string;
+};
+
+const DEMO_TASKS: DemoTask[] = [
+  {
+    attribute: "Spiritual",
+    cadence: TaskCadence.DAILY,
+    title: "Morning prayer",
+    description: "Ten quiet minutes before opening the laptop.",
+    completions: [
+      [6],
+      [5],
+      [4],
+      [2, "Started the day without opening chat first."],
+      [1, "Kept it short and consistent."],
+      [0, "Done before breakfast."],
+    ],
+  },
+  {
+    attribute: "Finance",
+    cadence: TaskCadence.DAILY,
+    title: "Check expenses",
+    description: "Review what went out today and keep spending visible.",
+    completions: [[5], [3], [1, "Logged all food delivery spending."]],
+  },
+  {
+    attribute: "Health",
+    cadence: TaskCadence.DAILY,
+    title: "20 minute workout",
+    description: "Short workout that is easy to repeat every day.",
+    completions: [[4], [3], [2, "Mobility only."], [1, "Upper body."]],
+  },
+  {
+    attribute: "Career",
+    cadence: TaskCadence.WEEKLY,
+    title: "Plan the week",
+    description: "Reset the week before it drifts.",
+    completions: [
+      [3],
+      [1, "Last week priorities were realistic."],
+      [0, "This week has only three main pushes."],
+    ],
+  },
+  {
+    attribute: "Relationship",
+    cadence: TaskCadence.WEEKLY,
+    title: "Date night",
+    description: "Protect time that is not multitasked away.",
+    completions: [[2, "Simple dinner out."], [1]],
+  },
+  {
+    attribute: "Personal Growth",
+    cadence: TaskCadence.MONTHLY,
+    title: "Read one chapter",
+    description: "Finish one meaningful book chapter this month.",
+    completions: [[1, "Finished the first chapter last month."]],
+  },
+  {
+    attribute: "Career",
+    cadence: null,
+    title: "Update portfolio",
+    description: "Add the latest project and refresh the summary.",
+    completions: [],
+  },
+];
+
 async function ensureDemoUser() {
-  const existingUser = await db.user.findUnique({
-    where: {
-      email: DEMO_ACCOUNT.email,
-    },
+  const { email, name, password } = DEMO_ACCOUNT;
+  const user = await db.user.upsert({
+    where: { email },
+    update: { emailVerified: true, name },
+    create: { id: "seed-demo-user", email, emailVerified: true, name },
+  });
+  const passwordHash = await hashPassword(password);
+  const account = await db.account.findFirst({
+    where: { providerId: "credential", userId: user.id },
   });
 
-  const user =
-    existingUser ??
-    (await db.user.create({
-      data: {
-        email: DEMO_ACCOUNT.email,
-        emailVerified: true,
-        id: "seed-demo-user",
-        name: DEMO_ACCOUNT.name,
-      },
-    }));
-
-  if (existingUser) {
-    await db.user.update({
-      where: {
-        id: existingUser.id,
-      },
-      data: {
-        emailVerified: true,
-        name: DEMO_ACCOUNT.name,
-      },
-    });
-  }
-
-  const credentialAccount = await db.account.findFirst({
-    where: {
-      providerId: "credential",
-      userId: user.id,
-    },
-  });
-
-  const passwordHash = await hashPassword(DEMO_ACCOUNT.password);
-
-  if (credentialAccount) {
+  if (account) {
     await db.account.update({
-      where: {
-        id: credentialAccount.id,
-      },
-      data: {
-        password: passwordHash,
-      },
+      where: { id: account.id },
+      data: { password: passwordHash },
     });
   } else {
     await db.account.create({
       data: {
-        accountId: user.id,
         id: "seed-demo-credential-account",
+        accountId: user.id,
         password: passwordHash,
         providerId: "credential",
         userId: user.id,
@@ -75,281 +120,68 @@ async function ensureDemoUser() {
 }
 
 async function resetDemoData(userId: string) {
-  await db.questCompletion.deleteMany({
-    where: {
-      userId,
-    },
-  });
-
-  await db.quest.deleteMany({
-    where: {
-      userId,
-    },
-  });
-
-  await db.category.deleteMany({
-    where: {
-      userId,
-    },
-  });
+  await db.taskCompletion.deleteMany({ where: { userId } });
+  await db.task.deleteMany({ where: { userId } });
+  await db.attribute.deleteMany({ where: { userId } });
 }
 
-async function createQuest(options: {
-  categoryId: string;
-  description?: string;
-  questType: QuestType;
-  title: string;
-  userId: string;
-}) {
-  return db.quest.create({
-    data: {
-      categoryId: options.categoryId,
-      description: options.description ?? null,
-      questType: options.questType,
-      title: options.title,
-      userId: options.userId,
-    },
-  });
-}
+async function seedDemoTasks(userId: string) {
+  const { attributes } = await seedDefaultAttributes(userId);
+  const attributeIds = new Map(attributes.map(({ id, name }) => [name, id]));
+  const now = new Date();
 
-function questTypeToTaskCadence(questType: QuestType): TaskCadence {
-  if (questType === "MAIN") return TaskCadence.ONCE;
-  return questType as unknown as TaskCadence;
-}
+  for (const { attribute, cadence, completions, description, title } of DEMO_TASKS) {
+    const attributeId = attributeIds.get(attribute);
 
-function buildCompletion(options: {
-  date: Date;
-  note?: string;
-  questId: string;
-  questType: QuestType;
-  userId: string;
-}) {
-  return {
-    completedAt: options.date,
-    note: options.note ?? null,
-    periodKey: getPeriodKeyForDate(questTypeToTaskCadence(options.questType), options.date),
-    periodType: options.questType,
-    questId: options.questId,
-    userId: options.userId,
-  };
-}
+    if (!attributeId) {
+      throw new Error(`Missing starter attribute: ${attribute}.`);
+    }
 
-async function seedDemoData(userId: string) {
-  const { categories } = await bootstrapDefaultCategories(userId);
-  const categoryByName = new Map(categories.map((category) => [category.name, category]));
+    await db.task.create({
+      data: {
+        userId,
+        attributeId,
+        title,
+        description,
+        cadence,
+        taskKind: cadence ? TaskKind.RECURRING : TaskKind.TODO,
+        dueDate: cadence ? null : now,
+        completions: {
+          create: completions.map(([periodsAgo, note]) => {
+            const period = cadence ?? TaskCadence.ONCE;
+            const date =
+              periodsAgo === 0
+                ? now
+                : shiftPeriodDate(period, getCurrentLocalDate(now), -periodsAgo);
 
-  const spiritualCategory = categoryByName.get("Spiritual");
-  const financeCategory = categoryByName.get("Finance");
-  const careerCategory = categoryByName.get("Career");
-  const healthCategory = categoryByName.get("Health");
-  const personalGrowthCategory = categoryByName.get("Personal Growth");
-  const relationshipCategory = categoryByName.get("Relationship");
-
-  if (
-    !spiritualCategory ||
-    !financeCategory ||
-    !careerCategory ||
-    !healthCategory ||
-    !personalGrowthCategory ||
-    !relationshipCategory
-  ) {
-    throw new Error("Default categories could not be created for the demo user.");
+            return {
+              userId,
+              cadence: period,
+              completedAt: date,
+              note: note ?? null,
+              periodKey: getPeriodKeyForDate(period, date),
+            };
+          }),
+        },
+      },
+    });
   }
 
-  const [
-    morningPrayer,
-    expenseCheck,
-    weeklyPlanning,
-    workout,
-    readingSession,
-    dateNight,
-    shipMvp,
-  ] = await Promise.all([
-    createQuest({
-      categoryId: spiritualCategory.id,
-      description: "Ten quiet minutes before opening the laptop.",
-      questType: QuestType.DAILY,
-      title: "Morning prayer",
-      userId,
-    }),
-    createQuest({
-      categoryId: financeCategory.id,
-      description: "Review what went out today and keep spending visible.",
-      questType: QuestType.DAILY,
-      title: "Check expenses",
-      userId,
-    }),
-    createQuest({
-      categoryId: careerCategory.id,
-      description: "Reset the week before it drifts.",
-      questType: QuestType.WEEKLY,
-      title: "Plan the week",
-      userId,
-    }),
-    createQuest({
-      categoryId: healthCategory.id,
-      description: "Short workout that is easy to repeat every day.",
-      questType: QuestType.DAILY,
-      title: "20 minute workout",
-      userId,
-    }),
-    createQuest({
-      categoryId: personalGrowthCategory.id,
-      description: "Finish one meaningful book chapter this month.",
-      questType: QuestType.MONTHLY,
-      title: "Read one chapter",
-      userId,
-    }),
-    createQuest({
-      categoryId: relationshipCategory.id,
-      description: "Protect time that is not multitasked away.",
-      questType: QuestType.WEEKLY,
-      title: "Date night",
-      userId,
-    }),
-    createQuest({
-      categoryId: careerCategory.id,
-      description: "One-time milestone for the current product push.",
-      questType: QuestType.MAIN,
-      title: "Ship Rythm MVP",
-      userId,
-    }),
-  ]);
-
-  const now = new Date();
-  const dailyTwoDaysAgo = shiftPeriodDate(QuestType.DAILY, now, -2);
-  const dailyYesterday = shiftPeriodDate(QuestType.DAILY, now, -1);
-  const weeklyLastWeek = shiftPeriodDate(QuestType.WEEKLY, now, -1);
-  const monthlyLastMonth = shiftPeriodDate(QuestType.MONTHLY, now, -1);
-  const twoWeeksAgo = shiftPeriodDate(QuestType.WEEKLY, now, -2);
-
-  await db.questCompletion.createMany({
-    data: [
-      buildCompletion({
-        date: dailyTwoDaysAgo,
-        note: "Started the day without opening chat first.",
-        questId: morningPrayer.id,
-        questType: QuestType.DAILY,
-        userId,
-      }),
-      buildCompletion({
-        date: dailyYesterday,
-        note: "Kept it short and consistent.",
-        questId: morningPrayer.id,
-        questType: QuestType.DAILY,
-        userId,
-      }),
-      buildCompletion({
-        date: now,
-        note: "Done before breakfast.",
-        questId: morningPrayer.id,
-        questType: QuestType.DAILY,
-        userId,
-      }),
-      buildCompletion({
-        date: dailyYesterday,
-        note: "Logged all food delivery spending.",
-        questId: expenseCheck.id,
-        questType: QuestType.DAILY,
-        userId,
-      }),
-      buildCompletion({
-        date: now,
-        note: "No surprise transactions today.",
-        questId: expenseCheck.id,
-        questType: QuestType.DAILY,
-        userId,
-      }),
-      buildCompletion({
-        date: dailyTwoDaysAgo,
-        note: "Mobility only.",
-        questId: workout.id,
-        questType: QuestType.DAILY,
-        userId,
-      }),
-      buildCompletion({
-        date: dailyYesterday,
-        note: "Upper body.",
-        questId: workout.id,
-        questType: QuestType.DAILY,
-        userId,
-      }),
-      buildCompletion({
-        date: now,
-        note: "Quick core session.",
-        questId: workout.id,
-        questType: QuestType.DAILY,
-        userId,
-      }),
-      buildCompletion({
-        date: weeklyLastWeek,
-        note: "Last week priorities were realistic.",
-        questId: weeklyPlanning.id,
-        questType: QuestType.WEEKLY,
-        userId,
-      }),
-      buildCompletion({
-        date: now,
-        note: "This week has only three main pushes.",
-        questId: weeklyPlanning.id,
-        questType: QuestType.WEEKLY,
-        userId,
-      }),
-      buildCompletion({
-        date: twoWeeksAgo,
-        note: "Simple dinner out.",
-        questId: dateNight.id,
-        questType: QuestType.WEEKLY,
-        userId,
-      }),
-      buildCompletion({
-        date: now,
-        note: "Protected Friday evening.",
-        questId: dateNight.id,
-        questType: QuestType.WEEKLY,
-        userId,
-      }),
-      buildCompletion({
-        date: monthlyLastMonth,
-        note: "Finished the first chapter last month.",
-        questId: readingSession.id,
-        questType: QuestType.MONTHLY,
-        userId,
-      }),
-      buildCompletion({
-        date: now,
-        note: "Current month chapter already started.",
-        questId: readingSession.id,
-        questType: QuestType.MONTHLY,
-        userId,
-      }),
-      buildCompletion({
-        date: shiftPeriodDate(QuestType.DAILY, now, -10),
-        note: "Landing page, auth, and base app shell shipped.",
-        questId: shipMvp.id,
-        questType: QuestType.MAIN,
-        userId,
-      }),
-    ],
-  });
-
-  return {
-    categoryCount: categories.length,
-    questCount: 7,
-  };
+  return { attributeCount: attributes.length, taskCount: DEMO_TASKS.length };
 }
 
 async function main() {
   const user = await ensureDemoUser();
+
   await resetDemoData(user.id);
-  const seeded = await seedDemoData(user.id);
+
+  const { attributeCount, taskCount } = await seedDemoTasks(user.id);
 
   console.log("Demo seed complete.");
   console.log(`- email: ${DEMO_ACCOUNT.email}`);
   console.log(`- password: ${DEMO_ACCOUNT.password}`);
-  console.log(`- userId: ${user.id}`);
-  console.log(`- categories: ${seeded.categoryCount}`);
-  console.log(`- quests: ${seeded.questCount}`);
+  console.log(`- attributes: ${attributeCount}`);
+  console.log(`- tasks: ${taskCount}`);
 }
 
 main()

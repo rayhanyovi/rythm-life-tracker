@@ -1,5 +1,9 @@
-import { DashboardScreen } from "@/components/dashboard/dashboard-screen";
+import type { Metadata } from "next";
 
-export default function TodayPage() {
-  return <DashboardScreen />;
+import { TodayScreen } from "@/components/today/today-screen";
+
+export const metadata: Metadata = { title: "Today" };
+
+export default function Page() {
+  return <TodayScreen />;
 }

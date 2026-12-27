@@ -1,168 +1,82 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
   color-scheme: light;
 
-  --background: hsl(214 28% 97%);
-  --foreground: hsl(220 20% 14%);
-  --card: hsl(210 20% 99%);
-  --card-foreground: hsl(220 20% 14%);
-  --popover: hsl(210 20% 99%);
-  --popover-foreground: hsl(220 20% 14%);
+  --background: hsl(0 0% 100%);
+  --foreground: hsl(223 30% 14%);
+  --card: hsl(0 0% 100%);
+  --popover: hsl(0 0% 100%);
   --primary: hsl(223 39% 29%);
   --primary-foreground: hsl(0 0% 100%);
-  --secondary: hsl(214 18% 92%);
-  --secondary-foreground: hsl(220 20% 14%);
-  --muted: hsl(214 18% 92%);
-  --muted-foreground: hsl(218 10% 42%);
-  --accent: hsl(220 36% 88%);
+  --muted: hsl(220 24% 96%);
+  --muted-foreground: hsl(220 10% 42%);
+  --accent: hsl(221 38% 94%);
   --accent-foreground: hsl(223 39% 29%);
-  --destructive: hsl(1 60% 46%);
+  --destructive: hsl(1 58% 46%);
   --destructive-foreground: hsl(0 0% 100%);
-  --border: hsl(217 16% 82%);
-  --input: hsl(217 16% 82%);
+  --border: hsl(220 18% 91%);
+  --input: hsl(220 14% 82%);
   --ring: hsl(223 39% 29%);
-  --chart-1: hsl(223 39% 29%);
-  --chart-2: hsl(218 28% 40%);
-  --chart-3: hsl(220 36% 56%);
-  --chart-4: hsl(214 18% 70%);
-  --chart-5: hsl(214 12% 58%);
-  --sidebar: hsl(214 24% 95%);
-  --sidebar-foreground: hsl(220 20% 14%);
-  --sidebar-primary: hsl(223 39% 29%);
-  --sidebar-primary-foreground: hsl(0 0% 100%);
-  --sidebar-accent: hsl(214 18% 92%);
-  --sidebar-accent-foreground: hsl(220 20% 14%);
-  --sidebar-border: hsl(217 16% 80%);
-  --sidebar-ring: hsl(223 39% 29%);
+  --sidebar: hsl(220 27% 98%);
+  --overlay: hsl(223 30% 14% / 0.24);
 
-  --font-sans: "Instrument Sans", "Aptos", "Segoe UI", sans-serif;
-  --font-serif: "Newsreader", Georgia, serif;
-  --font-mono: "IBM Plex Mono", "Cascadia Code", Consolas, monospace;
+  /* Attribute dots: the only colour that carries meaning besides primary. */
+  --tone-amber: hsl(36 72% 48%);
+  --tone-blue: hsl(217 62% 54%);
+  --tone-green: hsl(152 42% 42%);
+  --tone-pink: hsl(338 56% 60%);
+  --tone-red: hsl(10 66% 56%);
+  --tone-slate: hsl(218 12% 56%);
+  --tone-teal: hsl(186 48% 40%);
+  --tone-violet: hsl(266 42% 60%);
 
-  --radius: 0.875rem;
-
-  --shadow-2xs: 0 1px 2px 0 hsl(220 25% 20% / 0.04);
-  --shadow-xs: 0 1px 2px 0 hsl(220 25% 20% / 0.05);
-  --shadow-sm:
-    0 2px 6px 0 hsl(220 25% 20% / 0.05), 0 1px 2px -1px hsl(220 25% 20% / 0.03);
-  --shadow: 0 4px 10px 0 hsl(220 25% 20% / 0.06), 0 2px 4px -2px hsl(220 25% 20% / 0.03);
-  --shadow-md:
-    0 8px 18px 0 hsl(220 25% 20% / 0.07), 0 2px 6px -2px hsl(220 25% 20% / 0.04);
-  --shadow-lg:
-    0 14px 28px 0 hsl(220 25% 20% / 0.08), 0 4px 10px -2px hsl(220 25% 20% / 0.04);
-  --shadow-xl:
-    0 20px 40px 0 hsl(220 25% 20% / 0.1), 0 8px 18px -4px hsl(220 25% 20% / 0.05);
-  --shadow-2xl:
-    0 28px 56px 0 hsl(220 25% 20% / 0.12), 0 10px 24px -6px hsl(220 25% 20% / 0.06);
-
-  --app-background-image:
-    linear-gradient(180deg, hsl(214 28% 97%) 0%, hsl(214 28% 97%) 100%);
-  --app-auth-panel-background:
-    linear-gradient(180deg, hsl(210 20% 99%) 0%, hsl(214 18% 94%) 100%);
-  --app-selection-background: hsl(220 36% 88% / 0.75);
-  --marketing-shell-background:
-    radial-gradient(circle at top center, hsl(220 36% 88% / 0.44), transparent 28%),
-    linear-gradient(180deg, hsl(210 20% 99%) 0%, hsl(214 28% 97%) 32%, hsl(214 24% 95%) 100%);
-  --marketing-grid-background:
-    linear-gradient(to right, hsl(217 16% 82% / 0.28) 1px, transparent 1px),
-    linear-gradient(to bottom, hsl(217 16% 82% / 0.28) 1px, transparent 1px);
-  --marketing-card-background:
-    linear-gradient(180deg, hsl(210 20% 99% / 0.96) 0%, hsl(214 18% 95% / 0.9) 100%);
-  --marketing-mini-panel-background:
-    linear-gradient(180deg, hsl(210 20% 99% / 0.88) 0%, hsl(214 18% 94% / 0.8) 100%);
-  --marketing-pill-background: hsl(220 36% 88%);
-  --marketing-pill-foreground: hsl(223 39% 29%);
-  --marketing-orbit-background:
-    linear-gradient(180deg, hsl(210 20% 99%) 0%, hsl(214 18% 92%) 100%);
-  --marketing-spotlight-background:
-    radial-gradient(circle, hsl(220 36% 88% / 0.45) 0%, transparent 72%);
+  --shadow-raised:
+    0 1px 2px hsl(223 30% 14% / 0.04), 0 12px 32px -12px hsl(223 30% 14% / 0.14);
 }
 
 .dark {
   color-scheme: dark;
 
-  --background: hsl(222 24% 12%);
-  --foreground: hsl(214 20% 92%);
-  --card: hsl(222 22% 15%);
-  --card-foreground: hsl(214 20% 92%);
-  --popover: hsl(222 20% 15%);
-  --popover-foreground: hsl(214 20% 92%);
-  --primary: hsl(219 48% 72%);
-  --primary-foreground: hsl(223 34% 16%);
-  --secondary: hsl(221 16% 22%);
-  --secondary-foreground: hsl(214 20% 92%);
-  --muted: hsl(222 16% 18%);
-  --muted-foreground: hsl(217 12% 68%);
-  --accent: hsl(222 18% 26%);
-  --accent-foreground: hsl(214 20% 92%);
-  --destructive: hsl(1 62% 58%);
-  --destructive-foreground: hsl(0 0% 100%);
-  --border: hsl(221 14% 26%);
-  --input: hsl(221 14% 26%);
-  --ring: hsl(219 48% 72%);
-  --chart-1: hsl(219 48% 72%);
-  --chart-2: hsl(217 34% 63%);
-  --chart-3: hsl(220 24% 54%);
-  --chart-4: hsl(219 16% 44%);
-  --chart-5: hsl(217 12% 34%);
-  --sidebar: hsl(223 26% 10%);
-  --sidebar-foreground: hsl(214 20% 92%);
-  --sidebar-primary: hsl(219 48% 72%);
-  --sidebar-primary-foreground: hsl(223 34% 16%);
-  --sidebar-accent: hsl(222 18% 20%);
-  --sidebar-accent-foreground: hsl(214 20% 92%);
-  --sidebar-border: hsl(221 14% 22%);
-  --sidebar-ring: hsl(219 48% 72%);
+  --background: hsl(223 22% 10%);
+  --foreground: hsl(216 22% 92%);
+  --card: hsl(223 20% 12%);
+  --popover: hsl(223 19% 14%);
+  --primary: hsl(219 56% 76%);
+  --primary-foreground: hsl(223 36% 14%);
+  --muted: hsl(222 17% 16%);
+  --muted-foreground: hsl(218 12% 65%);
+  --accent: hsl(221 22% 20%);
+  --accent-foreground: hsl(216 40% 90%);
+  --destructive: hsl(3 68% 66%);
+  --destructive-foreground: hsl(223 36% 10%);
+  --border: hsl(222 14% 19%);
+  --input: hsl(221 13% 30%);
+  --ring: hsl(219 56% 76%);
+  --sidebar: hsl(223 23% 8.5%);
+  --overlay: hsl(223 40% 4% / 0.6);
 
-  --shadow-2xs: 0 1px 2px 0 hsl(220 50% 2% / 0.22);
-  --shadow-xs: 0 1px 2px 0 hsl(220 50% 2% / 0.28);
-  --shadow-sm:
-    0 2px 6px 0 hsl(220 50% 2% / 0.3), 0 1px 2px -1px hsl(220 50% 2% / 0.18);
-  --shadow: 0 4px 10px 0 hsl(220 50% 2% / 0.32), 0 2px 4px -2px hsl(220 50% 2% / 0.2);
-  --shadow-md:
-    0 8px 18px 0 hsl(220 50% 2% / 0.34), 0 2px 6px -2px hsl(220 50% 2% / 0.22);
-  --shadow-lg:
-    0 14px 28px 0 hsl(220 50% 2% / 0.36), 0 4px 10px -2px hsl(220 50% 2% / 0.24);
-  --shadow-xl:
-    0 20px 40px 0 hsl(220 50% 2% / 0.4), 0 8px 18px -4px hsl(220 50% 2% / 0.26);
-  --shadow-2xl:
-    0 28px 56px 0 hsl(220 50% 2% / 0.46), 0 10px 24px -6px hsl(220 50% 2% / 0.28);
+  --tone-amber: hsl(38 68% 60%);
+  --tone-blue: hsl(215 68% 66%);
+  --tone-green: hsl(152 40% 56%);
+  --tone-pink: hsl(338 58% 70%);
+  --tone-red: hsl(10 68% 66%);
+  --tone-slate: hsl(218 14% 62%);
+  --tone-teal: hsl(184 42% 54%);
+  --tone-violet: hsl(266 54% 74%);
 
-  --app-background-image:
-    linear-gradient(180deg, hsl(222 24% 12%) 0%, hsl(222 24% 12%) 100%);
-  --app-auth-panel-background:
-    linear-gradient(180deg, hsl(222 22% 16%) 0%, hsl(223 24% 13%) 100%);
-  --app-selection-background: hsl(219 48% 72% / 0.3);
-  --marketing-shell-background:
-    radial-gradient(circle at top center, hsl(219 48% 72% / 0.14), transparent 26%),
-    linear-gradient(180deg, hsl(223 24% 14%) 0%, hsl(222 24% 12%) 36%, hsl(222 22% 11%) 100%);
-  --marketing-grid-background:
-    linear-gradient(to right, hsl(221 14% 26% / 0.34) 1px, transparent 1px),
-    linear-gradient(to bottom, hsl(221 14% 26% / 0.34) 1px, transparent 1px);
-  --marketing-card-background:
-    linear-gradient(180deg, hsl(222 22% 16% / 0.96) 0%, hsl(222 18% 14% / 0.92) 100%);
-  --marketing-mini-panel-background:
-    linear-gradient(180deg, hsl(222 20% 18% / 0.88) 0%, hsl(222 18% 15% / 0.84) 100%);
-  --marketing-pill-background: hsl(222 18% 26%);
-  --marketing-pill-foreground: hsl(214 20% 92%);
-  --marketing-orbit-background:
-    linear-gradient(180deg, hsl(222 20% 18%) 0%, hsl(223 22% 15%) 100%);
-  --marketing-spotlight-background:
-    radial-gradient(circle, hsl(219 48% 72% / 0.22) 0%, transparent 72%);
+  --shadow-raised: 0 16px 40px -12px hsl(223 50% 3% / 0.7);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
@@ -172,133 +86,133 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
   --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
+  --color-overlay: var(--overlay);
 
-  --font-sans: var(--font-sans);
-  --font-mono: var(--font-mono);
-  --font-serif: var(--font-serif);
+  --font-sans: var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
 
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 14px;
-  --radius-xl: 20px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
 
-  --shadow-2xs: var(--shadow-2xs);
-  --shadow-xs: var(--shadow-xs);
-  --shadow-sm: var(--shadow-sm);
-  --shadow: var(--shadow);
-  --shadow-md: var(--shadow-md);
-  --shadow-lg: var(--shadow-lg);
-  --shadow-xl: var(--shadow-xl);
-  --shadow-2xl: var(--shadow-2xl);
+  --shadow-raised: var(--shadow-raised);
+
+  --animate-fade-in: fade-in 180ms ease-out;
+  --animate-rise: rise 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-* {
-  border-color: var(--border);
-}
-
-html {
-  background-color: var(--background);
-}
-
-body {
-  min-height: 100vh;
-  background-color: var(--background);
-  background-image: var(--app-background-image);
-  color: var(--foreground);
-  font-family: var(--font-sans);
-}
-
-::selection {
-  background: var(--app-selection-background);
-}
-
-a {
-  transition: color 160ms ease-out;
-}
-
-button,
-input,
-select,
-textarea {
-  font: inherit;
-}
-
-.app-auth-panel {
-  background-image: var(--app-auth-panel-background);
-}
-
-.landing-shell {
-  background-image: var(--marketing-shell-background);
-}
-
-.landing-grid {
-  background-image: var(--marketing-grid-background);
-  background-position: center;
-  background-size: 3rem 3rem;
-}
-
-.landing-card {
-  background-image: var(--marketing-card-background);
-}
-
-.landing-mini-panel {
-  background-image: var(--marketing-mini-panel-background);
-}
-
-.landing-pill {
-  background-color: var(--marketing-pill-background);
-  color: var(--marketing-pill-foreground);
-}
-
-.landing-orbit {
-  background-image: var(--marketing-orbit-background);
-  box-shadow: var(--shadow-lg);
-}
-
-.landing-spotlight {
-  background-image: var(--marketing-spotlight-background);
-}
-
-@keyframes landing-drift {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0);
+@layer base {
+  * {
+    border-color: var(--border);
   }
 
-  50% {
-    transform: translate3d(0, 0.85rem, 0);
+  body {
+    min-height: 100dvh;
+    background: var(--background);
+    color: var(--foreground);
+  }
+
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--accent);
+    color: var(--accent-foreground);
   }
 }
 
-@keyframes landing-enter {
-  0% {
+@keyframes fade-in {
+  from {
     opacity: 0;
-    transform: translate3d(0, 1.5rem, 0);
-  }
-
-  100% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
   }
 }
 
-.landing-float {
-  animation: none;
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
 }
 
-.landing-enter {
-  animation: landing-enter 400ms ease-out;
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes panel-in {
+  from {
+    transform: translate(var(--panel-x, 0), var(--panel-y, 0));
+  }
+}
+
+@keyframes panel-out {
+  to {
+    transform: translate(var(--panel-x, 0), var(--panel-y, 0));
+  }
+}
+
+@layer components {
+  .overlay {
+    background: var(--overlay);
+  }
+
+  .overlay[data-state="open"],
+  .dialog-panel[data-state="open"] {
+    animation: fade-in 180ms ease-out;
+  }
+
+  .overlay[data-state="closed"],
+  .dialog-panel[data-state="closed"] {
+    animation: fade-out 140ms ease-in forwards;
+  }
+
+  /* Slides up from the bottom on phones and in from the right elsewhere. */
+  .sheet-panel {
+    --panel-y: 100%;
+  }
+
+  @media (width >= 40rem) {
+    .sheet-panel {
+      --panel-x: 100%;
+      --panel-y: 0;
+    }
+  }
+
+  .sheet-panel[data-state="open"] {
+    animation: panel-in 300ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .sheet-panel[data-state="closed"] {
+    animation: panel-out 200ms ease-in forwards;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
 }
