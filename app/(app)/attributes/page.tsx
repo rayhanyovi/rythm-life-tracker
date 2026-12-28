@@ -1,5 +1,9 @@
-import { AttributeManager } from "@/components/attributes/attribute-manager";
+import type { Metadata } from "next";
 
-export default function AttributesPage() {
-  return <AttributeManager />;
+import { AttributesScreen } from "@/components/attributes/attributes-screen";
+
+export const metadata: Metadata = { title: "Attributes" };
+
+export default function Page() {
+  return <AttributesScreen />;
 }

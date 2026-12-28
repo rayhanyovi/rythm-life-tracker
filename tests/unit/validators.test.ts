@@ -1,77 +1,81 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { activityLogQuerySchema } from "../../lib/validators/activity-log";
 import {
-  createCategorySchema,
-  reorderCategoriesSchema,
-} from "../../lib/validators/category";
+  createAttributeSchema,
+  reorderAttributesSchema,
+} from "../../lib/validators/attribute";
 import { calendarQuerySchema } from "../../lib/validators/calendar";
 import {
   updateCompletionSchema,
   upsertCurrentCompletionSchema,
 } from "../../lib/validators/completion";
-import { dashboardQuerySchema } from "../../lib/validators/dashboard";
-import { historyQuerySchema } from "../../lib/validators/history";
 import {
-  createQuestSchema,
-  listQuestsQuerySchema,
-  updateQuestSchema,
-} from "../../lib/validators/quest";
+  createTaskSchema,
+  listTasksQuerySchema,
+  updateTaskSchema,
+} from "../../lib/validators/task";
+import { todayQuerySchema } from "../../lib/validators/today";
+import { upcomingQuerySchema } from "../../lib/validators/upcoming";
 
-describe("category validators", () => {
+describe("attribute validators", () => {
   it("trims names and rejects blank values", () => {
-    assert.deepEqual(createCategorySchema.parse({ name: "  Health  " }), {
+    assert.deepEqual(createAttributeSchema.parse({ name: "  Health  " }), {
       name: "Health",
     });
-    assert.equal(createCategorySchema.safeParse({ name: "   " }).success, false);
+    assert.equal(createAttributeSchema.safeParse({ name: "   " }).success, false);
   });
 
-  it("requires at least one habit list id during reorder", () => {
+  it("requires at least one id during reorder", () => {
     assert.equal(
-      reorderCategoriesSchema.safeParse({ categoryIds: [] }).success,
+      reorderAttributesSchema.safeParse({ attributeIds: [] }).success,
       false,
-    );
-    assert.deepEqual(
-      reorderCategoriesSchema.parse({ categoryIds: ["cat-1", "cat-2"] }),
-      {
-      categoryIds: ["cat-1", "cat-2"],
-      },
     );
   });
 });
 
-describe("quest validators", () => {
-  it("normalizes blank descriptions to null during quest creation", () => {
+describe("task validators", () => {
+  it("normalizes text during creation", () => {
     assert.deepEqual(
-      createQuestSchema.parse({
-        categoryId: "cat-1",
+      createTaskSchema.parse({
+        attributeId: "attr-1",
+        cadence: "DAILY",
         description: "   ",
-        questType: "DAILY",
+        taskKind: "RECURRING",
         title: "  Morning Run  ",
       }),
       {
-      categoryId: "cat-1",
-      description: null,
-      questType: "DAILY",
-      title: "Morning Run",
+        attributeId: "attr-1",
+        cadence: "DAILY",
+        description: null,
+        taskKind: "RECURRING",
+        title: "Morning Run",
       },
     );
   });
 
+  it("requires a cadence for recurring tasks only", () => {
+    const task = { attributeId: "attr-1", title: "Run" };
+
+    assert.equal(
+      createTaskSchema.safeParse({ ...task, taskKind: "RECURRING" }).success,
+      false,
+    );
+    assert.equal(
+      createTaskSchema.safeParse({ ...task, taskKind: "TODO" }).success,
+      true,
+    );
+  });
+
   it("rejects empty update payloads", () => {
-    assert.equal(updateQuestSchema.safeParse({}).success, false);
+    assert.equal(updateTaskSchema.safeParse({}).success, false);
   });
 
   it("normalizes list query values", () => {
     assert.deepEqual(
-      listQuestsQuerySchema.parse({
-        includeInactive: "true",
-        search: "  run  ",
-      }),
-      {
-      includeInactive: true,
-      search: "run",
-      },
+      listTasksQuerySchema.parse({ includeInactive: "true", search: "  run  " }),
+      { includeInactive: true, search: "run" },
     );
   });
 });
@@ -95,25 +99,30 @@ describe("completion validators", () => {
   });
 });
 
-describe("dashboard and history validators", () => {
-  it("normalizes dashboard flags", () => {
-    assert.deepEqual(dashboardQuerySchema.parse({ includeInactive: "false" }), {
+describe("today, upcoming and activity log validators", () => {
+  it("normalizes query flags", () => {
+    assert.deepEqual(todayQuerySchema.parse({ includeInactive: "false" }), {
       includeInactive: false,
     });
   });
 
-  it("rejects malformed history dates", () => {
+  it("defaults the upcoming horizon to a week", () => {
+    assert.deepEqual(upcomingQuerySchema.parse({}), { horizon: 7 });
+    assert.equal(upcomingQuerySchema.safeParse({ horizon: "90" }).success, false);
+  });
+
+  it("rejects malformed dates", () => {
     assert.equal(
-      historyQuerySchema.safeParse({
+      activityLogQuerySchema.safeParse({
         from: "2026/03/11",
       }).success,
       false,
     );
   });
 
-  it("accepts valid history filters", () => {
+  it("accepts valid activity log filters", () => {
     assert.deepEqual(
-      historyQuerySchema.parse({
+      activityLogQuerySchema.parse({
         attributeId: "attr-1",
         from: "2026-03-01",
         taskId: "task-1",

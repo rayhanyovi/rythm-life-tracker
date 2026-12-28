@@ -1,919 +1,194 @@
-import type { TaskCadence, TaskKind, QuestType } from "@prisma/client";
+/**
+ * Stand-in for the Prisma client in route tests. It understands the small
+ * subset of query options the app uses, so tests exercise the real `lib/` code.
+ */
+type Row = Record<string, unknown> & { id: string };
+type Where = Record<string, unknown>;
+type Direction = "asc" | "desc";
+type OrderBy = Record<string, Direction | Record<string, Direction>>;
 
-// ─── Legacy types (kept for old route tests) ────────────────────────────────
-
-type CategoryRecord = {
-  createdAt: Date;
-  id: string;
-  name: string;
-  sortOrder: number;
-  userId: string;
+type Query = {
+  data?: Record<string, unknown>;
+  include?: Record<string, unknown>;
+  orderBy?: OrderBy | OrderBy[];
+  take?: number;
+  where?: Where;
 };
 
-type QuestRecord = {
-  categoryId: string;
-  createdAt: Date;
-  description: string | null;
-  id: string;
-  isActive: boolean;
-  questType: QuestType;
-  title: string;
-  updatedAt: Date;
-  userId: string;
+const OPERATORS: Record<string, (value: unknown, operand: unknown) => boolean> = {
+  contains: (value, operand) =>
+    String(value ?? "").toLowerCase().includes(String(operand).toLowerCase()),
+  gte: (value, operand) => value !== null && compare(value, operand) >= 0,
+  in: (value, operand) => (operand as unknown[]).includes(value),
+  lt: (value, operand) => value !== null && compare(value, operand) < 0,
+  lte: (value, operand) => value !== null && compare(value, operand) <= 0,
 };
 
-type QuestCompletionRecord = {
-  completedAt: Date;
-  createdAt: Date;
-  id: string;
-  note: string | null;
-  periodKey: string;
-  periodType: QuestType;
-  questId: string;
-  userId: string;
-};
-
-// ─── New types ──────────────────────────────────────────────────────────────
-
-type AttributeRecord = {
-  createdAt: Date;
-  id: string;
-  name: string;
-  sortOrder: number;
-  userId: string;
-};
-
-type TaskRecord = {
-  attributeId: string;
-  cadence: TaskCadence | null;
-  createdAt: Date;
-  description: string | null;
-  dueDate: Date | null;
-  habitMode: string | null;
-  id: string;
-  isActive: boolean;
-  projectId: string | null;
-  taskKind: TaskKind;
-  title: string;
-  updatedAt: Date;
-  userId: string;
-};
-
-type TaskCompletionRecord = {
-  cadence: TaskCadence;
-  completedAt: Date;
-  createdAt: Date;
-  id: string;
-  note: string | null;
-  periodKey: string;
-  taskId: string;
-  userId: string;
-};
-
-// ─── Utilities ──────────────────────────────────────────────────────────────
-
-type SortDirection = "asc" | "desc";
-
-function applySelect<T extends object, TResult extends object>(
-  record: T | null,
-  select?: Record<string, boolean>,
-) {
-  if (!record) {
-    return null;
-  }
-
-  if (!select) {
-    return record as unknown as TResult;
-  }
-
-  const output = {} as Record<string, unknown>;
-
-  for (const [key, enabled] of Object.entries(select)) {
-    if (enabled) {
-      output[key] = (record as Record<string, unknown>)[key];
-    }
-  }
-
-  return output as TResult;
+function comparable(value: unknown) {
+  return value instanceof Date ? value.getTime() : (value as number | string);
 }
 
-function sortByDirection<T>(
-  records: T[],
-  getValue: (record: T) => number | string,
-  direction: SortDirection,
-) {
-  return [...records].sort((left, right) => {
-    const leftValue = getValue(left);
-    const rightValue = getValue(right);
+function compare(left: unknown, right: unknown) {
+  const [a, b] = [comparable(left), comparable(right)];
 
-    if (leftValue === rightValue) {
-      return 0;
+  return a === b ? 0 : a < b ? -1 : 1;
+}
+
+function matches(row: Record<string, unknown>, where: Where = {}): boolean {
+  return Object.entries(where).every(([key, expected]) => {
+    if (expected === undefined) {
+      return true;
     }
 
-    if (direction === "asc") {
-      return leftValue < rightValue ? -1 : 1;
+    if (key === "OR") {
+      return (expected as Where[]).some((condition) => matches(row, condition));
     }
 
-    return leftValue > rightValue ? -1 : 1;
+    const value = row[key];
+
+    if (typeof expected !== "object" || expected === null || expected instanceof Date) {
+      return compare(value, expected) === 0;
+    }
+
+    // Compound unique keys are named after their fields.
+    if (!(key in row)) {
+      return matches(row, expected as Where);
+    }
+
+    if (typeof value === "object" && value !== null && !(value instanceof Date)) {
+      return matches(value as Record<string, unknown>, expected as Where);
+    }
+
+    return Object.entries(expected)
+      .filter(([operator]) => operator in OPERATORS)
+      .every(([operator, operand]) => OPERATORS[operator](value, operand));
   });
 }
 
-function matchesCategoryWhere(
-  record: CategoryRecord,
-  where?: Partial<Pick<CategoryRecord, "id" | "userId">>,
-) {
-  if (!where) {
-    return true;
-  }
+function sortRows<T extends Record<string, unknown>>(rows: T[], orderBy?: Query["orderBy"]) {
+  const rules = [orderBy ?? []].flat().flatMap((rule) => Object.entries(rule));
 
-  return Object.entries(where).every(
-    ([key, value]) => record[key as keyof CategoryRecord] === value,
-  );
+  return [...rows].sort((left, right) => {
+    for (const [key, rule] of rules) {
+      const [field, direction] =
+        typeof rule === "string" ? [null, rule] : Object.entries(rule)[0];
+      const read = (row: Record<string, unknown>) =>
+        field ? (row[key] as Record<string, unknown>)[field] : row[key];
+      const result = compare(read(left), read(right));
+
+      if (result !== 0) {
+        return direction === "asc" ? result : -result;
+      }
+    }
+
+    return 0;
+  });
 }
 
-function matchesQuestWhere(
-  record: QuestRecord,
-  where?: {
-    categoryId?: string;
-    id?: string;
-    isActive?: boolean;
-    questType?: QuestType;
-    userId?: string;
-  },
+function createTable(
+  prefix: string,
+  withRelations: (row: Row) => Row = (row) => row,
 ) {
-  if (!where) {
-    return true;
-  }
-
-  return Object.entries(where).every(
-    ([key, value]) => record[key as keyof QuestRecord] === value,
-  );
-}
-
-function matchesAttributeWhere(
-  record: AttributeRecord,
-  where?: Partial<Pick<AttributeRecord, "id" | "userId">>,
-) {
-  if (!where) {
-    return true;
-  }
-
-  return Object.entries(where).every(
-    ([key, value]) => record[key as keyof AttributeRecord] === value,
-  );
-}
-
-function matchesTaskWhere(
-  record: TaskRecord,
-  where?: {
-    attributeId?: string;
-    id?: string;
-    isActive?: boolean;
-    taskKind?: TaskKind;
-    userId?: string;
-  },
-) {
-  if (!where) {
-    return true;
-  }
-
-  return Object.entries(where).every(
-    ([key, value]) => record[key as keyof TaskRecord] === value,
-  );
-}
-
-// ─── Factory ────────────────────────────────────────────────────────────────
-
-export function createInMemoryAppDb() {
-  // Legacy stores
-  const categories: CategoryRecord[] = [];
-  const quests: QuestRecord[] = [];
-  const completions: QuestCompletionRecord[] = [];
-
-  // New stores
-  const attributes: AttributeRecord[] = [];
-  const tasks: TaskRecord[] = [];
-  const taskCompletions: TaskCompletionRecord[] = [];
-
-  let idCounter = 0;
-  const nextId = (prefix: string) => `${prefix}_${++idCounter}`;
-
-  const db = {
-    // ── Legacy: category ───────────────────────────────────────────────────
-    category: {
-      async create({
-        data,
-      }: {
-        data: Pick<CategoryRecord, "name" | "sortOrder" | "userId">;
-      }) {
-        const record: CategoryRecord = {
-          createdAt: new Date(),
-          id: nextId("cat"),
-          ...data,
-        };
-
-        categories.push(record);
-
-        return record;
-      },
-      async delete({ where }: { where: Pick<CategoryRecord, "id"> }) {
-        const index = categories.findIndex((record) => record.id === where.id);
-
-        if (index >= 0) {
-          categories.splice(index, 1);
-        }
-      },
-      async findFirst<TResult extends object>({
-        orderBy,
-        select,
-        where,
-      }: {
-        orderBy?: { sortOrder: SortDirection };
-        select?: Record<string, boolean>;
-        where?: Partial<Pick<CategoryRecord, "id" | "userId">>;
-      }) {
-        const matching = categories.filter((record) =>
-          matchesCategoryWhere(record, where),
-        );
-        const ordered = orderBy
-          ? sortByDirection(matching, (record) => record.sortOrder, orderBy.sortOrder)
-          : matching;
-
-        return applySelect<CategoryRecord, TResult>(ordered[0] ?? null, select);
-      },
-      async findMany({
-        orderBy,
-        where,
-      }: {
-        orderBy?: { sortOrder: SortDirection };
-        where?: Partial<Pick<CategoryRecord, "id" | "userId">>;
-      }) {
-        const matching = categories.filter((record) =>
-          matchesCategoryWhere(record, where),
-        );
-
-        return orderBy
-          ? sortByDirection(matching, (record) => record.sortOrder, orderBy.sortOrder)
-          : [...matching];
-      },
-      async update({
-        data,
-        where,
-      }: {
-        data: Partial<Pick<CategoryRecord, "name">>;
-        where: Pick<CategoryRecord, "id">;
-      }) {
-        const record = categories.find((entry) => entry.id === where.id);
-
-        if (!record) {
-          throw new Error("Category not found");
-        }
-
-        Object.assign(record, data);
-
-        return record;
-      },
-    },
-
-    // ── Legacy: quest ──────────────────────────────────────────────────────
-    quest: {
-      async count({
-        where,
-      }: {
-        where?: Partial<Pick<QuestRecord, "categoryId" | "userId">>;
-      }) {
-        return quests.filter((record) => matchesQuestWhere(record, where)).length;
-      },
-      async create({
-        data,
-        include,
-      }: {
-        data: Pick<
-          QuestRecord,
-          "categoryId" | "description" | "isActive" | "questType" | "title" | "userId"
-        >;
-        include?: { category?: boolean };
-      }) {
-        const record: QuestRecord = {
-          createdAt: new Date(),
-          id: nextId("quest"),
-          updatedAt: new Date(),
-          ...data,
-        };
-
-        quests.push(record);
-
-        if (!include?.category) {
-          return record;
-        }
-
-        return {
-          ...record,
-          category: categories.find((entry) => entry.id === record.categoryId)!,
-        };
-      },
-      async findFirst({
-        include,
-        where,
-      }: {
-        include?: { category?: boolean };
-        where?: {
-          categoryId?: string;
-          id?: string;
-          userId?: string;
-        };
-      }) {
-        const record = quests.find((entry) => matchesQuestWhere(entry, where));
-
-        if (!record) {
-          return null;
-        }
-
-        if (!include?.category) {
-          return record;
-        }
-
-        return {
-          ...record,
-          category: categories.find((entry) => entry.id === record.categoryId)!,
-        };
-      },
-      async findMany({
-        include,
-        orderBy,
-        where,
-      }: {
-        include?: { category?: boolean };
-        orderBy?: Array<
-          | { title: SortDirection }
-          | { category: { sortOrder: SortDirection } }
-        >;
-        where?: {
-          categoryId?: string;
-          isActive?: boolean;
-          questType?: QuestType;
-          userId?: string;
-        };
-      }) {
-        let matching = quests.filter((record) => matchesQuestWhere(record, where));
-
-        for (const ordering of orderBy ?? []) {
-          if ("title" in ordering) {
-            matching = sortByDirection(
-              matching,
-              (record) => record.title,
-              ordering.title,
-            );
-          }
-
-          if ("category" in ordering) {
-            matching = sortByDirection(
-              matching,
-              (record) =>
-                categories.find((entry) => entry.id === record.categoryId)?.sortOrder ?? 0,
-              ordering.category.sortOrder,
-            );
-          }
-        }
-
-        if (!include?.category) {
-          return matching;
-        }
-
-        return matching.map((record) => ({
-          ...record,
-          category: categories.find((entry) => entry.id === record.categoryId)!,
-        }));
-      },
-    },
-
-    // ── Legacy: questCompletion ────────────────────────────────────────────
-    questCompletion: {
-      async delete({ where }: { where: Pick<QuestCompletionRecord, "id"> }) {
-        const index = completions.findIndex((record) => record.id === where.id);
-
-        if (index >= 0) {
-          completions.splice(index, 1);
-        }
-      },
-      async findFirst({
-        where,
-      }: {
-        where?: Partial<Pick<QuestCompletionRecord, "id" | "userId">>;
-      }) {
-        return (
-          completions.find((record) =>
-            Object.entries(where ?? {}).every(
-              ([key, value]) => record[key as keyof QuestCompletionRecord] === value,
-            ),
-          ) ?? null
-        );
-      },
-      async findMany({
-        include,
-        orderBy,
-        take,
-        where,
-      }: {
-        include?: { quest?: { include?: { category?: boolean } } };
-        orderBy?: Array<{ completedAt: SortDirection } | { id: SortDirection }>;
-        take?: number;
-        where?: {
-          completedAt?: { gte?: Date; lte?: Date };
-          quest?: {
-            categoryId?: string;
-            id?: string;
-            questType?: QuestType;
-            userId?: string;
-          };
-          userId?: string;
-        };
-      }) {
-        let matching = completions.filter((record) => {
-          if (where?.userId && record.userId !== where.userId) {
-            return false;
-          }
-
-          if (where?.completedAt?.gte && record.completedAt < where.completedAt.gte) {
-            return false;
-          }
-
-          if (where?.completedAt?.lte && record.completedAt > where.completedAt.lte) {
-            return false;
-          }
-
-          const quest = quests.find((entry) => entry.id === record.questId);
-
-          if (!quest) {
-            return false;
-          }
-
-          if (where?.quest?.userId && quest.userId !== where.quest.userId) {
-            return false;
-          }
-
-          if (where?.quest?.id && quest.id !== where.quest.id) {
-            return false;
-          }
-
-          if (where?.quest?.categoryId && quest.categoryId !== where.quest.categoryId) {
-            return false;
-          }
-
-          if (where?.quest?.questType && quest.questType !== where.quest.questType) {
-            return false;
-          }
-
-          return true;
-        });
-
-        for (const ordering of orderBy ?? []) {
-          if ("completedAt" in ordering) {
-            matching = sortByDirection(
-              matching,
-              (record) => record.completedAt.getTime(),
-              ordering.completedAt,
-            );
-          }
-
-          if ("id" in ordering) {
-            matching = sortByDirection(matching, (record) => record.id, ordering.id);
-          }
-        }
-
-        if (typeof take === "number") {
-          matching = matching.slice(0, take);
-        }
-
-        if (!include?.quest) {
-          return matching;
-        }
-
-        return matching.map((record) => {
-          const quest = quests.find((entry) => entry.id === record.questId)!;
-          const category = categories.find((entry) => entry.id === quest.categoryId)!;
-
-          return {
-            ...record,
-            quest: include.quest?.include?.category
-              ? {
-                  ...quest,
-                  category,
-                }
-              : quest,
-          };
-        });
-      },
-      async findUnique({
-        where,
-      }: {
-        where: {
-          userId_questId_periodType_periodKey: Pick<
-            QuestCompletionRecord,
-            "periodKey" | "periodType" | "questId" | "userId"
-          >;
-        };
-      }) {
-        const lookup = where.userId_questId_periodType_periodKey;
-
-        return (
-          completions.find(
-            (record) =>
-              record.userId === lookup.userId &&
-              record.questId === lookup.questId &&
-              record.periodType === lookup.periodType &&
-              record.periodKey === lookup.periodKey,
-          ) ?? null
-        );
-      },
-      async update({
-        data,
-        where,
-      }: {
-        data: Partial<Pick<QuestCompletionRecord, "completedAt" | "note">>;
-        where: Pick<QuestCompletionRecord, "id">;
-      }) {
-        const record = completions.find((entry) => entry.id === where.id);
-
-        if (!record) {
-          throw new Error("Completion not found");
-        }
-
-        Object.assign(record, data);
-
-        return record;
-      },
-      async upsert({
-        create,
-        update,
-        where,
-      }: {
-        create: Pick<
-          QuestCompletionRecord,
-          "completedAt" | "note" | "periodKey" | "periodType" | "questId" | "userId"
-        >;
-        update: Partial<Pick<QuestCompletionRecord, "completedAt" | "note">>;
-        where: {
-          userId_questId_periodType_periodKey: Pick<
-            QuestCompletionRecord,
-            "periodKey" | "periodType" | "questId" | "userId"
-          >;
-        };
-      }) {
-        const existing = await db.questCompletion.findUnique({ where });
-
-        if (existing) {
-          Object.assign(existing, update);
-          return existing;
-        }
-
-        const record: QuestCompletionRecord = {
-          createdAt: new Date(),
-          id: nextId("qcomp"),
-          ...create,
-        };
-
-        completions.push(record);
-
-        return record;
-      },
-    },
-
-    // ── New: attribute ─────────────────────────────────────────────────────
-    attribute: {
-      async create({
-        data,
-      }: {
-        data: Pick<AttributeRecord, "name" | "sortOrder" | "userId">;
-      }) {
-        const record: AttributeRecord = {
-          createdAt: new Date(),
-          id: nextId("attr"),
-          ...data,
-        };
-
-        attributes.push(record);
-
-        return record;
-      },
-      async findFirst<TResult extends object>({
-        orderBy,
-        select,
-        where,
-      }: {
-        orderBy?: { sortOrder: SortDirection };
-        select?: Record<string, boolean>;
-        where?: Partial<Pick<AttributeRecord, "id" | "userId">>;
-      }) {
-        const matching = attributes.filter((record) =>
-          matchesAttributeWhere(record, where),
-        );
-        const ordered = orderBy
-          ? sortByDirection(matching, (record) => record.sortOrder, orderBy.sortOrder)
-          : matching;
-
-        return applySelect<AttributeRecord, TResult>(ordered[0] ?? null, select);
-      },
-      async findMany({
-        orderBy,
-        where,
-      }: {
-        orderBy?: { sortOrder: SortDirection };
-        where?: Partial<Pick<AttributeRecord, "id" | "userId">>;
-      } = {}) {
-        const matching = attributes.filter((record) =>
-          matchesAttributeWhere(record, where),
-        );
-
-        return orderBy
-          ? sortByDirection(matching, (record) => record.sortOrder, orderBy.sortOrder)
-          : [...matching];
-      },
-      async count({
-        where,
-      }: {
-        where?: Partial<Pick<AttributeRecord, "id" | "userId">>;
-      } = {}) {
-        return attributes.filter((record) => matchesAttributeWhere(record, where)).length;
-      },
-    },
-
-    // ── New: task ──────────────────────────────────────────────────────────
-    task: {
-      async create({
-        data,
-        include,
-      }: {
-        data: Pick<
-          TaskRecord,
-          | "attributeId"
-          | "cadence"
-          | "description"
-          | "dueDate"
-          | "habitMode"
-          | "isActive"
-          | "projectId"
-          | "taskKind"
-          | "title"
-          | "userId"
-        >;
-        include?: { attribute?: boolean };
-      }) {
-        const record: TaskRecord = {
-          createdAt: new Date(),
-          id: nextId("task"),
-          updatedAt: new Date(),
-          ...data,
-        };
-
-        tasks.push(record);
-
-        if (!include?.attribute) {
-          return record;
-        }
-
-        return {
-          ...record,
-          attribute: attributes.find((entry) => entry.id === record.attributeId)!,
-        };
-      },
-      async findFirst({
-        include,
-        where,
-      }: {
-        include?: { attribute?: boolean };
-        where?: {
-          attributeId?: string;
-          id?: string;
-          userId?: string;
-        };
-      }) {
-        const record = tasks.find((entry) => matchesTaskWhere(entry, where));
-
-        if (!record) {
-          return null;
-        }
-
-        if (!include?.attribute) {
-          return record;
-        }
-
-        return {
-          ...record,
-          attribute: attributes.find((entry) => entry.id === record.attributeId)!,
-        };
-      },
-      async count({
-        where,
-      }: {
-        where?: Partial<Pick<TaskRecord, "attributeId" | "userId">>;
-      } = {}) {
-        return tasks.filter((record) => matchesTaskWhere(record, where)).length;
-      },
-    },
-
-    // ── New: taskCompletion ────────────────────────────────────────────────
-    taskCompletion: {
-      async upsert({
-        create,
-        update,
-        where,
-      }: {
-        create: Pick<
-          TaskCompletionRecord,
-          "cadence" | "completedAt" | "note" | "periodKey" | "taskId" | "userId"
-        >;
-        update: Partial<Pick<TaskCompletionRecord, "completedAt" | "note">>;
-        where: {
-          userId_taskId_cadence_periodKey: Pick<
-            TaskCompletionRecord,
-            "cadence" | "periodKey" | "taskId" | "userId"
-          >;
-        };
-      }) {
-        const lookup = where.userId_taskId_cadence_periodKey;
-        const existing = taskCompletions.find(
-          (record) =>
-            record.userId === lookup.userId &&
-            record.taskId === lookup.taskId &&
-            record.cadence === lookup.cadence &&
-            record.periodKey === lookup.periodKey,
-        );
-
-        if (existing) {
-          Object.assign(existing, update);
-          return existing;
-        }
-
-        const record: TaskCompletionRecord = {
-          createdAt: new Date(),
-          id: nextId("tcomp"),
-          ...create,
-        };
-
-        taskCompletions.push(record);
-
-        return record;
-      },
-      async findUnique({
-        where,
-      }: {
-        where: {
-          userId_taskId_cadence_periodKey: Pick<
-            TaskCompletionRecord,
-            "cadence" | "periodKey" | "taskId" | "userId"
-          >;
-        };
-      }) {
-        const lookup = where.userId_taskId_cadence_periodKey;
-
-        return (
-          taskCompletions.find(
-            (record) =>
-              record.userId === lookup.userId &&
-              record.taskId === lookup.taskId &&
-              record.cadence === lookup.cadence &&
-              record.periodKey === lookup.periodKey,
-          ) ?? null
-        );
-      },
-      async delete({ where }: { where: Pick<TaskCompletionRecord, "id"> }) {
-        const index = taskCompletions.findIndex((record) => record.id === where.id);
-
-        if (index >= 0) {
-          taskCompletions.splice(index, 1);
-        }
-      },
-      async findMany({
-        include,
-        orderBy,
-        take,
-        where,
-      }: {
-        include?: { task?: { include?: { attribute?: boolean } } };
-        orderBy?: Array<{ completedAt: SortDirection } | { id: SortDirection }>;
-        take?: number;
-        where?: {
-          completedAt?: { gte?: Date; lte?: Date };
-          userId?: string;
-          task?: {
-            attributeId?: string;
-            cadence?: TaskCadence;
-            id?: string;
-            userId?: string;
-          };
-          OR?: Array<{
-            completedAt?: { lt?: Date };
-            id?: { lt?: string };
-          }>;
-        };
-      } = {}) {
-        let matching = taskCompletions.filter((record) => {
-          if (where?.userId && record.userId !== where.userId) {
-            return false;
-          }
-
-          if (where?.completedAt?.gte && record.completedAt < where.completedAt.gte) {
-            return false;
-          }
-
-          if (where?.completedAt?.lte && record.completedAt > where.completedAt.lte) {
-            return false;
-          }
-
-          const task = tasks.find((entry) => entry.id === record.taskId);
-
-          if (!task) {
-            return false;
-          }
-
-          if (where?.task?.userId && task.userId !== where.task.userId) {
-            return false;
-          }
-
-          if (where?.task?.id && task.id !== where.task.id) {
-            return false;
-          }
-
-          if (where?.task?.attributeId && task.attributeId !== where.task.attributeId) {
-            return false;
-          }
-
-          if (where?.task?.cadence && task.cadence !== where.task.cadence) {
-            return false;
-          }
-
-          if (where?.OR) {
-            const matchesOr = where.OR.some((condition) => {
-              if (condition.completedAt?.lt) {
-                return record.completedAt < condition.completedAt.lt;
-              }
-
-              if (condition.id?.lt) {
-                return record.id < condition.id.lt;
-              }
-
-              return false;
-            });
-
-            if (!matchesOr) {
-              return false;
-            }
-          }
-
-          return true;
-        });
-
-        for (const ordering of orderBy ?? []) {
-          if ("completedAt" in ordering) {
-            matching = sortByDirection(
-              matching,
-              (record) => record.completedAt.getTime(),
-              ordering.completedAt,
-            );
-          }
-
-          if ("id" in ordering) {
-            matching = sortByDirection(matching, (record) => record.id, ordering.id);
-          }
-        }
-
-        if (typeof take === "number") {
-          matching = matching.slice(0, take);
-        }
-
-        if (!include?.task) {
-          return matching;
-        }
-
-        return matching.map((record) => {
-          const task = tasks.find((entry) => entry.id === record.taskId)!;
-          const attribute = attributes.find((entry) => entry.id === task.attributeId)!;
-
-          return {
-            ...record,
-            task: include.task?.include?.attribute
-              ? {
-                  ...task,
-                  attribute,
-                }
-              : task,
-          };
-        });
-      },
-    },
+  const rows: Row[] = [];
+  let counter = 0;
+
+  const find = ({ orderBy, take, where }: Query = {}) =>
+    sortRows(
+      rows.map(withRelations).filter((row) => matches(row, where)),
+      orderBy,
+    ).slice(0, take);
+
+  const insert = (data: Record<string, unknown> = {}) => {
+    const now = new Date();
+    const row = {
+      ...data,
+      id: `${prefix}_${++counter}`,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    rows.push(row);
+
+    return withRelations(row);
   };
 
+  const table = {
+    count: async (query?: Query) => find(query).length,
+    create: async ({ data }: Query) => insert(data),
+    createMany: async ({ data }: { data: Record<string, unknown>[] }) => ({
+      count: data.map(insert).length,
+    }),
+    delete: async ({ where }: Query) => {
+      const [match] = find({ where });
+
+      rows.splice(
+        rows.findIndex(({ id }) => id === match.id),
+        1,
+      );
+
+      return match;
+    },
+    findFirst: async (query?: Query) => find(query)[0] ?? null,
+    findMany: async (query?: Query) => find(query),
+    findUnique: async (query?: Query) => find(query)[0] ?? null,
+    update: async ({ data = {}, where }: Query) => {
+      const [match] = find({ where });
+      const row = rows.find(({ id }) => id === match.id)!;
+
+      Object.assign(
+        row,
+        Object.fromEntries(
+          Object.entries(data).filter(([, value]) => value !== undefined),
+        ),
+      );
+
+      return withRelations(row);
+    },
+    upsert: async ({
+      create,
+      update,
+      where,
+    }: Query & {
+      create: Record<string, unknown>;
+      update: Record<string, unknown>;
+    }) =>
+      find({ where }).length > 0
+        ? table.update({ data: update, where })
+        : insert(create),
+  };
+
+  return { rows, table };
+}
+
+export function createInMemoryAppDb() {
+  const attributes = createTable("attribute");
+  const findAttribute = (id: unknown) =>
+    attributes.rows.find((attribute) => attribute.id === id);
+
+  const tasks = createTable("task", (task) => ({
+    ...task,
+    attribute: findAttribute(task.attributeId),
+  }));
+  const taskCompletions = createTable("completion", (completion) => {
+    const task = tasks.rows.find(({ id }) => id === completion.taskId);
+
+    return {
+      ...completion,
+      task: { ...task, attribute: findAttribute(task?.attributeId) },
+    };
+  });
+
   return {
-    db,
+    db: {
+      $transaction: (operations: Promise<unknown>[]) => Promise.all(operations),
+      attribute: attributes.table,
+      task: tasks.table,
+      taskCompletion: taskCompletions.table,
+    },
     reset() {
-      categories.length = 0;
-      quests.length = 0;
-      completions.length = 0;
-      attributes.length = 0;
-      tasks.length = 0;
-      taskCompletions.length = 0;
-      idCounter = 0;
+      attributes.rows.length = 0;
+      tasks.rows.length = 0;
+      taskCompletions.rows.length = 0;
     },
   };
 }

@@ -1,19 +1,14 @@
-import { requireSession } from "@/lib/session";
 import { AppShell } from "@/components/app/app-shell";
+import { requireSession } from "@/lib/session";
 
-export default async function AppGroupLayout({
+export default async function AppLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const session = await requireSession();
+  const { user } = await requireSession();
 
   return (
-    <AppShell
-      userEmail={session.user.email}
-      userName={session.user.name}
-    >
-      {children}
-    </AppShell>
+    <AppShell user={{ email: user.email, name: user.name }}>{children}</AppShell>
   );
 }

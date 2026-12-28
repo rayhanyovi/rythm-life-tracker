@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Loader2, LockKeyhole, Mail, UserRound } from "lucide-react";
+import { Loader2 } from "lucide-react";
 
 import { authClient } from "@/lib/auth-client";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -26,13 +26,13 @@ function buildVerificationCallbackUrl() {
   return new URL("/sign-in?verified=1", window.location.origin).toString();
 }
 
-async function bootstrapDefaultCategories() {
+async function seedStarterAttributes() {
   try {
-    await fetch("/api/bootstrap/default-categories", {
+    await fetch("/api/bootstrap/default-attributes", {
       method: "POST",
     });
   } catch {
-    // Best-effort seed: the user can still continue and create categories manually.
+    // Best-effort seed: the user can still continue and add attributes manually.
   }
 }
 
@@ -99,8 +99,8 @@ export function AuthForm({ initialNotice, mode }: AuthFormProps) {
 
       if (!isSignIn) {
         if (response.data?.token) {
-          await bootstrapDefaultCategories();
-          router.push("/dashboard");
+          await seedStarterAttributes();
+          router.push("/today");
           router.refresh();
           return;
         }
@@ -110,8 +110,8 @@ export function AuthForm({ initialNotice, mode }: AuthFormProps) {
         return;
       }
 
-      await bootstrapDefaultCategories();
-      router.push("/dashboard");
+      await seedStarterAttributes();
+      router.push("/today");
       router.refresh();
     });
   };
@@ -146,51 +146,37 @@ export function AuthForm({ initialNotice, mode }: AuthFormProps) {
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       {initialNotice ? (
-        <Alert variant={initialNotice.variant}>
-          <AlertTitle>{initialNotice.title}</AlertTitle>
-          <AlertDescription>{initialNotice.description}</AlertDescription>
-        </Alert>
+        <Alert variant={initialNotice.variant} title={initialNotice.title}>{initialNotice.description}</Alert>
       ) : null}
 
       {infoNotice ? (
-        <Alert>
-          <AlertTitle>{infoNotice.title}</AlertTitle>
-          <AlertDescription>{infoNotice.description}</AlertDescription>
-        </Alert>
+        <Alert title={infoNotice.title}>{infoNotice.description}</Alert>
       ) : null}
 
       {!isSignIn ? (
         <div className="space-y-2">
           <Label htmlFor="name">Name</Label>
-          <div className="relative">
-            <UserRound className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
+          <Input
               id="name"
               type="text"
               placeholder="Your name"
-              className="pl-11"
               value={name}
               onChange={(event) => setName(event.target.value)}
               autoComplete="name"
             />
-          </div>
         </div>
       ) : null}
 
       <div className="space-y-2">
         <Label htmlFor={`${mode}-email`}>Email</Label>
-        <div className="relative">
-          <Mail className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
+        <Input
             id={`${mode}-email`}
             type="email"
             placeholder="you@example.com"
-            className="pl-11"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
             autoComplete="email"
           />
-        </div>
       </div>
 
       <div className="space-y-2">
@@ -205,18 +191,14 @@ export function AuthForm({ initialNotice, mode }: AuthFormProps) {
             </Link>
           ) : null}
         </div>
-        <div className="relative">
-          <LockKeyhole className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
+        <Input
             id={`${mode}-password`}
             type="password"
             placeholder="••••••••"
-            className="pl-11"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             autoComplete={isSignIn ? "current-password" : "new-password"}
           />
-        </div>
       </div>
 
       {!isSignIn ? (
@@ -234,22 +216,18 @@ export function AuthForm({ initialNotice, mode }: AuthFormProps) {
       ) : null}
 
       {error ? (
-        <Alert variant="destructive">
-          <AlertTitle>Authentication failed</AlertTitle>
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
+        <Alert variant="destructive" title="Authentication failed">{error}</Alert>
       ) : null}
 
-      <Button className="w-full" disabled={isPending}>
+      <Button type="submit" className="w-full" disabled={isPending}>
         {isPending ? <Loader2 className="size-4 animate-spin" /> : null}
         {isSignIn ? "Sign in" : "Create account"}
-        {!isPending ? <ArrowRight className="size-4" /> : null}
       </Button>
 
       {isSignIn && verificationEmail ? (
         <Button
           type="button"
-          variant="secondary"
+          variant="outline"
           className="w-full"
           onClick={handleResendVerification}
           disabled={isPending}

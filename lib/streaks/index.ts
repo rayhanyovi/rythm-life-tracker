@@ -38,3 +38,30 @@ export function calculateCurrentStreak(
     cursorDate = shiftPeriodDate(cadence, cursorDate, -1);
   }
 }
+
+/**
+ * Completion flags for the latest periods, oldest first and ending with the
+ * current one. Null for one-time tasks, which have no rhythm to show.
+ */
+export function getRecentPeriods(
+  cadence: TaskCadence,
+  completionPeriodKeys: string[],
+  date = new Date(),
+  count = 7,
+) {
+  if (cadence === TaskCadence.ONCE) {
+    return null;
+  }
+
+  const completionSet = new Set(completionPeriodKeys);
+  const localDate = getCurrentLocalDate(date);
+
+  return Array.from({ length: count }, (_, index) =>
+    completionSet.has(
+      getPeriodKeyForDate(
+        cadence,
+        shiftPeriodDate(cadence, localDate, index - count + 1),
+      ),
+    ),
+  );
+}

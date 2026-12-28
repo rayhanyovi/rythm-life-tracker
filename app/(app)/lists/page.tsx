@@ -1,5 +1,9 @@
-import { TaskManager } from "@/components/tasks/task-manager";
+import type { Metadata } from "next";
 
-export default function ListsPage() {
-  return <TaskManager />;
+import { ListsScreen } from "@/components/lists/lists-screen";
+
+export const metadata: Metadata = { title: "Lists" };
+
+export default function Page() {
+  return <ListsScreen />;
 }

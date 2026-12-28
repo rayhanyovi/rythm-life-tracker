@@ -1,156 +1,82 @@
-import {
-  type Attribute,
-  TaskCadence,
-  TaskKind,
-  type Task,
-  type TaskCompletion,
-} from "@prisma/client";
+import { type TaskCompletion, TaskCadence } from "@prisma/client";
 
+import {
+  createAgendaProjector,
+  findCompletionsForDates,
+  findRecurringTasks,
+  type RecurringCadence,
+} from "@/lib/agenda";
 import {
   getCurrentLocalDate,
-  getCurrentPeriodKey,
   getLocalDateKey,
+  getPeriodKeyForDate,
   shiftPeriodDate,
 } from "@/lib/periods";
+import type { TaskWithAttribute } from "@/lib/tasks";
 
-type UpcomingTaskRecord = Task & {
-  attribute: Attribute;
-};
-
-type UpcomingAgendaInput = {
+type UpcomingInput = {
   completions: TaskCompletion[];
   horizonDays: number;
-  tasks: UpcomingTaskRecord[];
   referenceDate?: Date;
+  tasks: TaskWithAttribute[];
 };
 
-type UpcomingAgendaItem = {
-  attributeId: string;
-  attributeName: string;
-  cadence: Exclude<TaskCadence, "ONCE">;
-  completionId: string | null;
-  description: string | null;
-  isCompleted: boolean;
-  note: string | null;
-  periodKey: string;
-  taskId: string;
-  title: string;
-};
+function getHorizonDates(referenceDate: Date, horizonDays: number) {
+  const startDate = getCurrentLocalDate(referenceDate);
 
-function isRecurringCadence(
-  cadence: TaskCadence | null,
-): cadence is Exclude<TaskCadence, "ONCE"> {
-  return (
-    cadence === TaskCadence.DAILY ||
-    cadence === TaskCadence.WEEKLY ||
-    cadence === TaskCadence.MONTHLY
+  return Array.from({ length: horizonDays }, (_, index) =>
+    shiftPeriodDate(TaskCadence.DAILY, startDate, index + 1),
   );
-}
-
-function getCompletionLookupKey(item: {
-  cadence: TaskCadence;
-  periodKey: string;
-  taskId: string;
-}) {
-  return `${item.taskId}:${item.cadence}:${item.periodKey}`;
 }
 
 export function mapUpcomingAgenda({
   completions,
   horizonDays,
-  tasks,
   referenceDate = new Date(),
-}: UpcomingAgendaInput) {
-  const completionByTaskPeriod = new Map(
-    completions.map((completion) => [
-      getCompletionLookupKey({
-        cadence: completion.cadence,
-        periodKey: completion.periodKey,
-        taskId: completion.taskId,
-      }),
-      completion,
-    ]),
-  );
+  tasks,
+}: UpcomingInput) {
   const startDate = getCurrentLocalDate(referenceDate);
-  const currentPeriodKeyByType = new Map(
-    [TaskCadence.DAILY, TaskCadence.WEEKLY, TaskCadence.MONTHLY].map(
-      (cadence) => [cadence, getCurrentPeriodKey(cadence, startDate)],
-    ),
-  );
-  const emittedPeriods = new Set<string>();
-  const groups = new Map<
-    string,
-    {
-      date: string;
-      items: UpcomingAgendaItem[];
-    }
-  >();
-
-  for (let dayOffset = 1; dayOffset <= horizonDays; dayOffset += 1) {
-    const date = shiftPeriodDate(TaskCadence.DAILY, startDate, dayOffset);
-    const dateKey = getLocalDateKey(date);
-
-    for (const task of tasks) {
-      if (task.taskKind !== TaskKind.RECURRING || !isRecurringCadence(task.cadence)) {
-        continue;
-      }
-
-      const periodKey = getCurrentPeriodKey(task.cadence, date);
-
-      if (periodKey === currentPeriodKeyByType.get(task.cadence)) {
-        continue;
-      }
-
-      const emissionKey = getCompletionLookupKey({
-        cadence: task.cadence,
-        periodKey,
-        taskId: task.id,
-      });
-
-      if (emittedPeriods.has(emissionKey)) {
-        continue;
-      }
-
-      emittedPeriods.add(emissionKey);
-
-      const completion = completionByTaskPeriod.get(emissionKey) ?? null;
-      const group = groups.get(dateKey) ?? {
-        date: dateKey,
-        items: [],
-      };
-
-      group.items.push({
-        attributeId: task.attributeId,
-        attributeName: task.attribute.name,
-        cadence: task.cadence,
-        completionId: completion?.id ?? null,
-        description: task.description,
-        isCompleted: Boolean(completion),
-        note: completion?.note ?? null,
-        periodKey,
-        taskId: task.id,
-        title: task.title,
-      });
-
-      groups.set(dateKey, group);
-    }
-  }
-
-  const endDate = shiftPeriodDate(TaskCadence.DAILY, startDate, horizonDays);
+  const dates = getHorizonDates(referenceDate, horizonDays);
+  const projectTasks = createAgendaProjector(tasks, completions);
 
   return {
-    endDate: getLocalDateKey(endDate),
-    groups: [...groups.values()]
-      .map((group) => ({
-        ...group,
-        items: group.items.sort((left, right) => {
-          const attributeSort = left.attributeName.localeCompare(right.attributeName);
-
-          return attributeSort || left.title.localeCompare(right.title);
-        }),
+    startDate: getLocalDateKey(startDate),
+    endDate: getLocalDateKey(dates.at(-1) ?? startDate),
+    horizonDays,
+    groups: dates
+      .map((date) => ({
+        date: getLocalDateKey(date),
+        // The current week and month already show on Today.
+        items: projectTasks(
+          date,
+          ({ cadence }, periodKey) =>
+            periodKey === getPeriodKeyForDate(cadence, startDate),
+        ),
       }))
       .filter((group) => group.items.length > 0),
-    horizonDays,
-    startDate: getLocalDateKey(startDate),
   };
+}
+
+export async function getUpcoming(
+  userId: string,
+  filters: {
+    attributeId?: string;
+    cadence?: RecurringCadence;
+    horizon: number;
+  },
+) {
+  const referenceDate = new Date();
+  const tasks = await findRecurringTasks(userId, filters);
+  const completions = await findCompletionsForDates(
+    userId,
+    tasks,
+    getHorizonDates(referenceDate, filters.horizon),
+  );
+
+  return mapUpcomingAgenda({
+    completions,
+    horizonDays: filters.horizon,
+    referenceDate,
+    tasks,
+  });
 }

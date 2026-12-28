@@ -1,51 +1,27 @@
-import * as React from "react";
-import { cva, type VariantProps } from "class-variance-authority";
-
 import { cn } from "@/lib/utils";
 
-const alertVariants = cva(
-  "relative w-full rounded-lg border p-4 shadow-xs [&>svg~*]:pl-8 [&>svg+div]:translate-y-[-2px] [&>svg]:absolute [&>svg]:top-4 [&>svg]:left-4 [&>svg]:text-foreground",
-  {
-    variants: {
-      variant: {
-        default: "border-border bg-card text-foreground",
-        destructive:
-          "border-destructive/25 bg-destructive/10 text-destructive [&>svg]:text-destructive",
-      },
-    },
-    defaultVariants: {
-      variant: "default",
-    },
-  },
-);
-
-function Alert({
-  className,
-  variant,
-  ...props
-}: React.ComponentProps<"div"> & VariantProps<typeof alertVariants>) {
+/** An inline message about the form or page it sits in. */
+export function Alert({
+  children,
+  title,
+  variant = "default",
+}: {
+  children?: React.ReactNode;
+  title: string;
+  variant?: "default" | "destructive";
+}) {
   return (
     <div
-      role="alert"
-      className={cn(alertVariants({ variant }), className)}
-      {...props}
-    />
+      role={variant === "destructive" ? "alert" : "status"}
+      className={cn(
+        "rounded-lg px-4 py-3 text-sm",
+        variant === "destructive"
+          ? "bg-destructive/8 text-destructive"
+          : "bg-accent text-accent-foreground",
+      )}
+    >
+      <p className="font-medium">{title}</p>
+      {children ? <div className="mt-1 opacity-90">{children}</div> : null}
+    </div>
   );
 }
-
-function AlertTitle({ className, ...props }: React.ComponentProps<"h5">) {
-  return (
-    <h5
-      className={cn("mb-1 text-sm font-semibold tracking-tight", className)}
-      {...props}
-    />
-  );
-}
-
-function AlertDescription({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div className={cn("text-sm leading-6 [&_p]:leading-6", className)} {...props} />
-  );
-}
-
-export { Alert, AlertDescription, AlertTitle };

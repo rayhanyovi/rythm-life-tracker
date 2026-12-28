@@ -1,5 +1,9 @@
-import { HistoryScreen } from "@/components/history/history-screen";
+import type { Metadata } from "next";
 
-export default function ActivityLogPage() {
-  return <HistoryScreen />;
+import { ActivityLogScreen } from "@/components/activity-log/activity-log-screen";
+
+export const metadata: Metadata = { title: "Activity Log" };
+
+export default function Page() {
+  return <ActivityLogScreen />;
 }

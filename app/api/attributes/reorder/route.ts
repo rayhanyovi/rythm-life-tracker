@@ -1,60 +1,12 @@
-import { jsonError, jsonResponse, parseJsonBody, validationErrorResponse } from "@/lib/http";
-import { db } from "@/lib/db";
-import { getSessionFromRequest } from "@/lib/session";
+import { reorderAttributes } from "@/lib/attributes";
+import { authedRoute, readBody } from "@/lib/http";
 import { reorderAttributesSchema } from "@/lib/validators/attribute";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function POST(request: Request) {
-  const session = await getSessionFromRequest(request);
+export const POST = authedRoute(async ({ request, userId }) => {
+  const { attributeIds } = await readBody(request, reorderAttributesSchema);
 
-  if (!session) {
-    return jsonError(401, "Authentication required.");
-  }
-
-  const parsed = await parseJsonBody(request);
-  if (!parsed.ok) return parsed.response;
-
-  const result = reorderAttributesSchema.safeParse(parsed.data);
-
-  if (!result.success) {
-    return validationErrorResponse(result.error);
-  }
-
-  const existingAttributes = await db.attribute.findMany({
-    where: { userId: session.user.id },
-    select: { id: true },
-  });
-
-  const existingIds = existingAttributes.map((attribute) => attribute.id).sort();
-  const requestedIds = [...result.data.attributeIds].sort();
-
-  if (
-    existingIds.length !== requestedIds.length ||
-    existingIds.some((id, index) => id !== requestedIds[index])
-  ) {
-    return jsonError(
-      400,
-      "Reorder must include every Attribute in this workspace.",
-    );
-  }
-
-  await db.$transaction(
-    result.data.attributeIds.map((id, index) =>
-      db.attribute.update({
-        where: { id },
-        data: { sortOrder: index },
-      }),
-    ),
-  );
-
-  const attributes = await db.attribute.findMany({
-    where: { userId: session.user.id },
-    orderBy: { sortOrder: "asc" },
-  });
-
-  return jsonResponse({
-    attributes,
-  });
-}
+  return { attributes: await reorderAttributes(userId, attributeIds) };
+});

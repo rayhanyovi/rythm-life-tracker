@@ -1,144 +1,80 @@
 "use client";
 
-import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { cva, type VariantProps } from "class-variance-authority";
 import { X } from "lucide-react";
 
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-function Sheet({
+export const Sheet = DialogPrimitive.Root;
+export const SheetClose = DialogPrimitive.Close;
+
+/** A panel from the right; on phones it comes up from the bottom instead. */
+export function SheetContent({
+  children,
+  className,
+  description,
+  title,
   ...props
-}: React.ComponentProps<typeof DialogPrimitive.Root>) {
-  return <DialogPrimitive.Root {...props} />;
+}: Omit<React.ComponentProps<typeof DialogPrimitive.Content>, "title"> & {
+  description?: React.ReactNode;
+  title: React.ReactNode;
+}) {
+  return (
+    <DialogPrimitive.Portal>
+      <DialogPrimitive.Overlay className="overlay fixed inset-0 z-50" />
+      <DialogPrimitive.Content
+        {...(!description && { "aria-describedby": undefined })}
+        className={cn(
+          "sheet-panel fixed inset-x-0 bottom-0 z-50 flex max-h-[90dvh] flex-col rounded-t-xl bg-card shadow-raised outline-none sm:inset-y-0 sm:left-auto sm:max-h-none sm:w-full sm:max-w-md sm:rounded-none sm:border-l",
+          className,
+        )}
+        {...props}
+      >
+        <header className="flex items-start gap-4 px-6 pt-6 pb-4">
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <DialogPrimitive.Title className="text-lg leading-snug font-semibold">
+              {title}
+            </DialogPrimitive.Title>
+            {description ? (
+              <DialogPrimitive.Description asChild>
+                <div className="text-sm text-muted-foreground">{description}</div>
+              </DialogPrimitive.Description>
+            ) : null}
+          </div>
+          <DialogPrimitive.Close asChild>
+            <Button variant="ghost" size="icon-sm" className="-mt-1 -mr-2">
+              <X />
+              <span className="sr-only">Close</span>
+            </Button>
+          </DialogPrimitive.Close>
+        </header>
+        {children}
+      </DialogPrimitive.Content>
+    </DialogPrimitive.Portal>
+  );
 }
 
-function SheetTrigger({
-  ...props
-}: React.ComponentProps<typeof DialogPrimitive.Trigger>) {
-  return <DialogPrimitive.Trigger {...props} />;
+export function SheetBody({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      className={cn("flex-1 space-y-6 overflow-y-auto px-6 pt-1 pb-6", className)}
+      {...props}
+    />
+  );
 }
 
-function SheetClose({
-  ...props
-}: React.ComponentProps<typeof DialogPrimitive.Close>) {
-  return <DialogPrimitive.Close {...props} />;
-}
-
-function SheetPortal({
-  ...props
-}: React.ComponentProps<typeof DialogPrimitive.Portal>) {
-  return <DialogPrimitive.Portal {...props} />;
-}
-
-function SheetOverlay({
+export function SheetFooter({
   className,
   ...props
-}: React.ComponentProps<typeof DialogPrimitive.Overlay>) {
+}: React.ComponentProps<"footer">) {
   return (
-    <DialogPrimitive.Overlay
+    <footer
       className={cn(
-        "fixed inset-0 z-50 bg-foreground/14 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=closed]:animate-out",
+        "flex items-center gap-2 border-t px-6 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]",
         className,
       )}
       {...props}
     />
   );
 }
-
-const sheetVariants = cva(
-  "fixed z-50 flex flex-col gap-4 border border-border bg-card p-6 shadow-xl transition duration-[240ms] ease-out",
-  {
-    variants: {
-      side: {
-        top: "inset-x-0 top-0 rounded-b-xl data-[state=closed]:slide-out-to-top data-[state=open]:slide-in-from-top",
-        bottom:
-          "inset-x-0 bottom-0 rounded-t-xl data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom",
-        left: "inset-y-0 left-0 h-full w-[88vw] max-w-sm rounded-r-xl data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left",
-        right:
-          "inset-y-0 right-0 h-full w-[88vw] max-w-sm rounded-l-xl data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right",
-      },
-    },
-    defaultVariants: {
-      side: "right",
-    },
-  },
-);
-
-function SheetContent({
-  side = "right",
-  className,
-  children,
-  ...props
-}: React.ComponentProps<typeof DialogPrimitive.Content> &
-  VariantProps<typeof sheetVariants>) {
-  return (
-    <SheetPortal>
-      <SheetOverlay />
-      <DialogPrimitive.Content
-        className={cn(sheetVariants({ side }), className)}
-        {...props}
-      >
-        {children}
-        <DialogPrimitive.Close className="absolute top-4 right-4 rounded-sm border border-transparent p-2 text-muted-foreground transition-[background-color,border-color,color,box-shadow] duration-[160ms] ease-out hover:border-border hover:bg-muted hover:text-foreground focus:outline-none focus:ring-4 focus:ring-ring/15">
-          <X className="size-4" />
-          <span className="sr-only">Close</span>
-        </DialogPrimitive.Close>
-      </DialogPrimitive.Content>
-    </SheetPortal>
-  );
-}
-
-function SheetHeader({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      className={cn("flex flex-col gap-1.5 text-left", className)}
-      {...props}
-    />
-  );
-}
-
-function SheetFooter({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      className={cn("mt-auto flex flex-col gap-3 sm:flex-row", className)}
-      {...props}
-    />
-  );
-}
-
-function SheetTitle({
-  className,
-  ...props
-}: React.ComponentProps<typeof DialogPrimitive.Title>) {
-  return (
-    <DialogPrimitive.Title
-      className={cn("text-base font-semibold text-foreground", className)}
-      {...props}
-    />
-  );
-}
-
-function SheetDescription({
-  className,
-  ...props
-}: React.ComponentProps<typeof DialogPrimitive.Description>) {
-  return (
-    <DialogPrimitive.Description
-      className={cn("text-sm leading-6 text-muted-foreground", className)}
-      {...props}
-    />
-  );
-}
-
-export {
-  Sheet,
-  SheetClose,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetPortal,
-  SheetTitle,
-  SheetTrigger,
-};

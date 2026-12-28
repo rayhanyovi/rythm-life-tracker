@@ -1,32 +1,15 @@
 import type { Metadata, Viewport } from "next";
-import {
-  IBM_Plex_Mono,
-  Instrument_Sans,
-  Newsreader,
-} from "next/font/google";
+import { Instrument_Sans } from "next/font/google";
 
+import { Providers } from "@/components/app/providers";
 import { PwaRegister } from "@/components/pwa/pwa-register";
-import { Toaster } from "@/components/ui/sonner";
 
 import "./globals.css";
 
 const instrumentSans = Instrument_Sans({
   display: "swap",
   subsets: ["latin"],
-  variable: "--font-sans",
-});
-
-const newsreader = Newsreader({
-  display: "swap",
-  subsets: ["latin"],
-  variable: "--font-serif",
-});
-
-const ibmPlexMono = IBM_Plex_Mono({
-  display: "swap",
-  subsets: ["latin"],
-  variable: "--font-mono",
-  weight: ["400", "500", "600"],
+  variable: "--font-instrument",
 });
 
 export const metadata: Metadata = {
@@ -36,8 +19,7 @@ export const metadata: Metadata = {
     template: "%s | Rythm",
   },
   description:
-    "Rythm is a focused life rhythm tracker for recurring tasks, streaks, and simple daily structure.",
-  manifest: "/manifest.webmanifest",
+    "A calm tracker for the things you do every day, week and month.",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
@@ -49,16 +31,9 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: [
-    {
-      media: "(prefers-color-scheme: light)",
-      color: "hsl(214 28% 97%)",
-    },
-    {
-      media: "(prefers-color-scheme: dark)",
-      color: "hsl(222 24% 12%)",
-    },
-  ],
+  viewportFit: "cover",
+  // Mirrors `--background` in globals.css; meta tags cannot read CSS variables.
+  themeColor: "hsl(0 0% 100%)",
 };
 
 export default function RootLayout({
@@ -67,13 +42,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body
-        className={`${instrumentSans.variable} ${newsreader.variable} ${ibmPlexMono.variable} min-h-screen bg-background font-sans text-foreground antialiased`}
-      >
+    <html lang="en" className={instrumentSans.variable} suppressHydrationWarning>
+      <body className="font-sans antialiased">
+        <Providers>{children}</Providers>
         <PwaRegister />
-        <Toaster position="top-right" />
-        {children}
       </body>
     </html>
   );
